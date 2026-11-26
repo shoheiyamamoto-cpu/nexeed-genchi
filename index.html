@@ -74,6 +74,11 @@ textarea{resize:vertical;min-height:72px}select{height:44px}
 .gate h1{font-size:14px;letter-spacing:.24em;color:var(--muted);font-weight:500;margin:0}
 .gate p{font-size:14px;line-height:1.75;color:var(--muted);margin:0;text-align:left}
 .gate .err{color:var(--bad)}
+.start{position:fixed;inset:0;z-index:1900;background:var(--bg);overflow-y:auto;padding:calc(20px + env(safe-area-inset-top)) 16px calc(24px + env(safe-area-inset-bottom))}
+.start .in{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.start h2{font-size:18px;margin:4px 0 2px}.start .sub{font-size:13px;color:var(--muted);margin:0 0 6px}
+.start .big{min-height:60px;font-size:17px}
+.start .sec{font-size:12px;color:var(--muted);letter-spacing:.05em;margin-top:14px}
 .perm{display:flex;flex-direction:column;gap:8px;text-align:left}
 .perm .r{display:flex;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font-size:14px}
 .perm .r b{font-weight:500}
@@ -290,7 +295,7 @@ textarea{resize:vertical;min-height:72px}select{height:44px}
     <div class="acts" id="sRenWrap"></div>
   </div>
   <div class="list" id="slist"></div>
-  <div class="acts" style="margin-top:24px;justify-content:space-between"><span class="count" id="whoami"></span><button class="btn small" id="logout">ログアウト</button></div>
+  <div class="acts" style="margin-top:24px;justify-content:space-between"><span class="count" id="whoami"></span><button class="btn small" id="toStart">最初の画面へ</button><button class="btn small" id="logout">ログアウト</button></div>
 </div></div>
 
 <div class="tabs">
@@ -345,6 +350,20 @@ textarea{resize:vertical;min-height:72px}select{height:44px}
   <div class="acts" style="margin-top:2px"><button class="btn primary grow" id="expGo">書き出す</button><button class="btn" id="expNo">閉じる</button></div>
 </div></div>
 
+<div class="start" id="start" hidden><div class="in">
+  <svg class="nxl" style="height:26px;width:140px;color:var(--fg)" viewBox="0 0 216 40"><use href="#nx"/></svg>
+  <h2>現地調査を始める</h2><p class="sub">新しい現場を作るか、過去の現場を開いてください。</p>
+  <button class="btn primary big" id="stNew">＋ 新しい現場で調査する</button>
+  <div class="panel" id="stForm" hidden><div class="form">
+    <label class="wide">現場名<input id="stName" placeholder="例：宇部市船木 候補地" autocomplete="off"></label>
+    <label>調査日<input id="stDate" type="date"></label>
+    <label>撮影リスト<select id="stTpl"></select></label>
+    <label class="wide">所在地<input id="stAddr" autocomplete="off"></label>
+    <label class="wide">調査者<input id="stTeam" placeholder="例：山本、福田" autocomplete="off"></label></div>
+    <div class="acts"><button class="btn primary grow" id="stGo">この現場で始める</button><button class="btn" id="stCancel">やめる</button></div></div>
+  <div class="sec">過去の現場を開く</div>
+  <div class="list" id="stList"></div>
+</div></div>
 <div class="toast" id="toast" role="status"></div>
 <div class="undo" id="undo" hidden><span id="undoTx"></span><button id="undoBtn">元に戻す</button></div>
 
@@ -446,7 +465,7 @@ const shPhotos=id=>sitePhotos().filter(p=>p.shot===id);
 const shDone=t=>shPhotos(t.id).length>0;
 const distM=(a,b,c,d)=>{const R=6371000,x=(d-b)*RAD*Math.cos((a+c)/2*RAD),y=(c-a)*RAD;return Math.sqrt(x*x+y*y)*R};
 const bearing=(a,b,c,d)=>norm360(Math.atan2((d-b)*Math.cos(a*RAD),c-a)/RAD);
-let sites=[],photos=[],curSiteId=ls.get("gc.site"),view="shoot",fCat="",unsubP=null;
+let sites=[],photos=[],curSiteId="",view="shoot",fCat="",unsubP=null;
 const curSite=()=>sites.find(s=>s.id===curSiteId)||null;
 // 写真No.：現場ごとに1から。撮った時点で固定（p.no）。番号の無い古い写真は撮影順に1から（あとで自動で書き込む）
 const byTime=(a,b)=>(a.takenAt||0)-(b.takenAt||0)||(a.createdAt||0)-(b.createdAt||0)||String(a.id).localeCompare(String(b.id));
@@ -505,7 +524,7 @@ function show(v){view=VIEWS.includes(v)?v:"shoot";VIEWS.forEach(x=>$("v-"+x).hid
   if(view==="map"){if(!big){big=makeMap($("bigMap"),{photo:true});$("layerBtn").textContent="地図";drawPhotoMarkers(big);drawShotMarkers(big);updateMeMarkers();setTimeout(()=>{big.invalidateSize();fitMap(big)},60)}else setTimeout(()=>big.invalidateSize(),60)}
 }
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>show(b.dataset.v));
-$("hsite").onclick=()=>show("sites");
+$("hsite").onclick=()=>showStart();
 $("miniFollow").onclick=()=>{follow=true;$("miniFollow").classList.add("on");if(mini&&isNum(sens.lat))mini.setView([sens.lat,sens.lng],Math.max(mini.getZoom(),18),{animate:false});updateMeMarkers()};
 // ミニ地図：指で動かしたら追従を止める（「現在地」で再開）。ピンチ中は再センタリングしない
 function setupMini(m){m.touchZoom.disable();m.options.touchZoom="center";m.touchZoom.enable();
@@ -631,6 +650,7 @@ function subscribePhotos(){if(unsubP){unsubP();unsubP=null}photos=[];noCache=nul
     if(first){first=false;setTimeout(()=>{if(!follow||!isNum(sens.lat))fitMap(mini);if(big)fitMap(big)},200)}},
     e=>toast("写真を読み込めません："+e.code))}
 $("logout").onclick=()=>signOut(auth);
+$("toStart").onclick=()=>{setSite("");setShotTag("");showStart()};
 
 // ---------------- 写真の詳細
 let openPid=null;
@@ -911,6 +931,22 @@ $("tplGo").onclick=async()=>{const k=(document.querySelector("#tplList input:che
   catch(e){toast("追加できません："+(e.code||e.message))}finally{$("tplGo").disabled=false}};
 renderShotTag();
 
+// ---------------- 起動時の選択（新しい現場／過去の現場）
+function showStart(){$("stForm").hidden=true;$("stNew").hidden=false;renderStart();$("start").hidden=false;$("start").scrollTop=0}
+function renderStart(){const ss=sites.slice().sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||0)-(a.createdAt||0));
+  $("stList").innerHTML=ss.length?ss.map(x=>`<div class="scard" data-st="${x.id}"><div class="n">${esc(x.name)}<small>${[x.client,x.address].filter(Boolean).map(esc).join("　")||"所在地 未登録"}</small><small>${x.date?"調査日 "+fmtYMD(x.date):""}</small></div><b>›</b></div>`).join("")
+    :`<div class="empty">過去の現場はまだありません</div>`}
+$("stNew").onclick=()=>{$("stNew").hidden=true;$("stForm").hidden=false;$("stName").value="";$("stAddr").value="";$("stTeam").value="";$("stDate").value=toLocal().slice(0,10);
+  $("stTpl").innerHTML=`<option value="">なし</option>`+SHOT_TEMPLATES.map(t=>`<option value="${t.key}">${esc(t.name)}（${t.shots.length}か所）</option>`).join("");setTimeout(()=>$("stName").focus(),50)};
+$("stCancel").onclick=()=>{$("stForm").hidden=true;$("stNew").hidden=false};
+$("stGo").onclick=async()=>{const name=$("stName").value.trim();if(!name){toast("現場名を入力してください");return}$("stGo").disabled=true;
+  try{const r=doc(collection(db,"sites"));await setDoc(r,{name,client:"",date:$("stDate").value,address:$("stAddr").value.trim(),purpose:"",team:$("stTeam").value.trim(),memo:"",by:me.uid,byName:me.displayName||"",createdAt:Date.now()});
+    setShotTag("");setDDTag("");setSite(r.id);const tp=SHOT_TEMPLATES.find(t=>t.key===$("stTpl").value);
+    if(tp)for(const t of tp.shots)await setDoc(doc(collection(db,"shots")),{...t,siteId:r.id,state:"",note:"",createdAt:Date.now(),updatedAt:Date.now(),updatedByName:me.displayName||me.email});
+    $("start").hidden=true;show("shoot");toast(`「${name}」で調査を始めます`);if(tp)setTimeout(()=>{fitMap(mini)},400)}
+  catch(e){toast("作成できません："+(e.code||e.message))}finally{$("stGo").disabled=false}};
+$("stList").onclick=e=>{const c=e.target.closest("[data-st]");if(!c)return;setShotTag("");setSite(c.dataset.st);$("start").hidden=true;show("shoot");setTimeout(()=>fitMap(mini),400)};
+
 // ---------------- 書き出し
 $("expOpen").onclick=()=>{const s=curSite();if(!s){toast("先に現場を選んでください");return}const l=sitePhotos();$("expSite").textContent=`${s.name}　写真 ${l.length}枚（位置あり ${l.filter(hasPos).length}枚）`;$("expStatus").textContent="";$("expDlg").hidden=false};
 $("expNo").onclick=()=>{$("expDlg").hidden=true};
@@ -1069,7 +1105,7 @@ function gateStart(){
     const o=await startOrient();$("gO").textContent=o?"OK":"使えません";$("gO").className=o?"ok":"ng";
     const g=await startGeo();$("gP").textContent=g?`OK（±${Math.round(sens.acc)}m）`:(sens.geoErr||"使えません");$("gP").className=g?"ok":"ng";
     await startCamera();$("gC").textContent=stream?"OK":"使えません";$("gC").className=stream?"ok":"ng";
-    sens.watching=true;setTimeout(()=>{$("gate").hidden=true;if(!mini){mini=makeMap($("miniMap"));setupMini(mini);drawPhotoMarkers(mini)}mini.invalidateSize();updateMeMarkers();if(!isNum(sens.lat))fitMap(mini);onSensor()},g&&stream?600:1800)};
+    sens.watching=true;setTimeout(()=>{$("gate").hidden=true;if(!mini){mini=makeMap($("miniMap"));setupMini(mini);drawPhotoMarkers(mini)}mini.invalidateSize();updateMeMarkers();if(!isNum(sens.lat))fitMap(mini);onSensor();if(!curSiteId)showStart()},g&&stream?600:1800)};
 }
 
 // ---------------- 起動
@@ -1079,9 +1115,9 @@ onAuthStateChanged(auth,u=>{
   me=u;$("whoami").textContent=u.email;
   onSnapshot(collection(db,"sites"),sn=>{sites=sn.docs.map(d=>({...d.data(),id:d.id}));
     if(curSiteId&&!sn.metadata.fromCache&&!sites.find(s=>s.id===curSiteId))setSite("");
-    if(!curSiteId&&sites.length){const lt=sites.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))[0];setSite(lt.id)}renderAll()},e=>{gateLogin("データを読み込めません（"+e.code+"）。管理者に連絡してください。")});
+    renderAll();if(!$("start").hidden)renderStart()},e=>{gateLogin("データを読み込めません（"+e.code+"）。管理者に連絡してください。")});
   subscribePhotos();subscribeDD();subscribeShots();renderAll();
-  if(!sens.watching)gateStart();else $("gate").hidden=true;
+  if(!sens.watching)gateStart();else{$("gate").hidden=true;if(!curSiteId)showStart()}
 });
 </script>
 </body></html>
