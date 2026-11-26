@@ -115,6 +115,12 @@ textarea{resize:vertical;min-height:72px}select{height:44px}
 /* 写真 */
 .list{display:flex;flex-direction:column;gap:8px}
 .pcard{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px;display:grid;grid-template-columns:96px 1fr;gap:12px;align-items:start;cursor:pointer}
+.sw{position:relative;overflow:hidden;border-radius:12px}
+.swdel{position:absolute;right:0;top:0;bottom:0;width:92px;border:0;background:var(--bad);color:#fff;font-size:14px;font-weight:700;cursor:pointer}
+.sw .pcard{position:relative;transition:transform .18s ease;touch-action:pan-y}
+.sw.drag .pcard{transition:none}
+.undo{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--tabh) + env(safe-area-inset-bottom) + 14px);background:var(--fg);color:var(--bg);padding:6px 6px 6px 16px;border-radius:999px;font-size:13px;z-index:3100;display:flex;gap:12px;align-items:center;white-space:nowrap}
+.undo button{border:0;background:var(--lime);color:#1c2410;font-weight:700;border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer}
 .pcard img{width:96px;height:72px;border-radius:7px;object-fit:cover;background:var(--chip);display:block}
 .pcard .tx{min-width:0}
 .pcard .t1{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
@@ -256,6 +262,7 @@ textarea{resize:vertical;min-height:72px}select{height:44px}
     <div class="tools"><button class="btn primary" id="shNew" style="flex:1">＋ 撮影ポイント</button><button class="btn" id="shTpl">テンプレートから入れる</button></div>
     <div class="chips" id="shF" style="margin:8px 0 6px"><span class="chip" data-f="todo">未撮影</span><span class="chip" data-f="must">必須の未撮影</span><span class="chip" data-f="done">撮影済</span></div>
     <div id="shList"></div>
+    <div class="acts" id="shClrWrap" style="margin-top:18px"></div>
   </div>
   <div id="ddPane">
   <div class="ddsum" id="ddSum"></div>
@@ -280,6 +287,7 @@ textarea{resize:vertical;min-height:72px}select{height:44px}
       <label class="wide">メモ<textarea id="sMemo"></textarea></label>
     </div>
     <div class="acts"><button class="btn primary grow" id="sSave">保存</button><button class="btn" id="sCancel">キャンセル</button><span id="sDelWrap"></span></div>
+    <div class="acts" id="sRenWrap"></div>
   </div>
   <div class="list" id="slist"></div>
   <div class="acts" style="margin-top:24px;justify-content:space-between"><span class="count" id="whoami"></span><button class="btn small" id="logout">ログアウト</button></div>
@@ -338,6 +346,7 @@ textarea{resize:vertical;min-height:72px}select{height:44px}
 </div></div>
 
 <div class="toast" id="toast" role="status"></div>
+<div class="undo" id="undo" hidden><span id="undoTx"></span><button id="undoBtn">元に戻す</button></div>
 
 <script type="module">
 import { firebaseConfig, allowedDomains } from "./config.js?v=3";
@@ -439,8 +448,13 @@ const distM=(a,b,c,d)=>{const R=6371000,x=(d-b)*RAD*Math.cos((a+c)/2*RAD),y=(c-a
 const bearing=(a,b,c,d)=>norm360(Math.atan2((d-b)*Math.cos(a*RAD),c-a)/RAD);
 let sites=[],photos=[],curSiteId=ls.get("gc.site"),view="shoot",fCat="",unsubP=null;
 const curSite=()=>sites.find(s=>s.id===curSiteId)||null;
-const sitePhotos=()=>photos.slice().sort((a,b)=>(a.takenAt||0)-(b.takenAt||0)||(a.createdAt||0)-(b.createdAt||0));
-const numberOf=p=>sitePhotos().findIndex(x=>x.id===p.id)+1;
+// 写真No.：現場ごとに1から。撮った時点で固定（p.no）。番号の無い古い写真は撮影順に1から（あとで自動で書き込む）
+const byTime=(a,b)=>(a.takenAt||0)-(b.takenAt||0)||(a.createdAt||0)-(b.createdAt||0)||String(a.id).localeCompare(String(b.id));
+let noCache=null;
+function photoNos(){if(noCache)return noCache;const m=new Map();let k=0;photos.slice().sort(byTime).forEach(p=>{if(isNum(p.no))m.set(p.id,p.no)});photos.slice().sort(byTime).forEach(p=>{if(!isNum(p.no))m.set(p.id,++k)});return noCache=m}
+const numberOf=p=>photoNos().get(p.id)||0;
+const nextPhotoNo=()=>{let mx=0;photoNos().forEach(v=>{if(v>mx)mx=v});return mx+1};
+const sitePhotos=()=>photos.slice().sort((a,b)=>numberOf(a)-numberOf(b)||byTime(a,b));
 const pending=new Map();// id → 状態（アップロード待ち）
 
 // ---------------- 地図
@@ -465,7 +479,7 @@ function markerSVG(n,p,sel){
 let selId=null;
 function drawPhotoMarkers(m){
   if(!m)return;m._pl.clearLayers();const list=sitePhotos();
-  list.forEach((p,i)=>{if(!hasPos(p))return;const mk=L.marker([p.lat,p.lng],{icon:L.divIcon({className:"pm",html:markerSVG(i+1,p,p.id===selId),iconSize:[120,120],iconAnchor:[60,60]}),keyboard:false});
+  list.forEach((p,i)=>{if(!hasPos(p))return;const mk=L.marker([p.lat,p.lng],{icon:L.divIcon({className:"pm",html:markerSVG(numberOf(p),p,p.id===selId),iconSize:[120,120],iconAnchor:[60,60]}),keyboard:false});
     mk.on("click",()=>{selId=p.id;drawAllMarkers();openSheet(p.id)});m._pl.addLayer(mk)});
 }
 function meSVG(){const S=90,c=45;let w="";if(isNum(sens.heading)){const h=sens.heading*RAD,half=30*RAD,R=38,P=a=>[c+Math.sin(a)*R,c-Math.cos(a)*R];const [x0,y0]=P(h-half),[x1,y1]=P(h+half);
@@ -557,8 +571,8 @@ async function savePhoto({canvas,takenAt,ss,src,fov}){
   const d={siteId:s.id,by:me.uid,byName:me.displayName||me.email,takenAt,createdAt:Date.now(),src,
     lat:ss.posOk?ss.lat:null,lng:ss.posOk?ss.lng:null,acc:ss.posOk&&isNum(ss.acc)?Math.round(ss.acc*10)/10:null,alt:ss.posOk&&isNum(ss.alt)?Math.round(ss.alt*10)/10:null,
     heading:ss.dirOk?Math.round(ss.heading*10)/10:null,posSrc:ss.posOk?(src==="exif"?"exif":"gps"):"",headSrc:ss.dirOk?(src==="exif"?"exif":"compass"):"",
-    fov:Math.round(fov||60),w:full.w,h:full.h,cat:"",title:"",memo:"",measure:"",dd:[...new Set([ddTag,...(shById(shotTag)?.dd||[])].filter(Boolean))],shot:shById(shotTag)?shotTag:"",title:shById(shotTag)?.title||"",thumb:th.u};
-  photos.push({...d,id});pending.set(id,1);renderAll();
+    no:nextPhotoNo(),fov:Math.round(fov||60),w:full.w,h:full.h,cat:"",title:"",memo:"",measure:"",dd:[...new Set([ddTag,...(shById(shotTag)?.dd||[])].filter(Boolean))],shot:shById(shotTag)?shotTag:"",title:shById(shotTag)?.title||"",thumb:th.u};
+  photos.push({...d,id});noCache=null;pending.set(id,1);renderAll();
   if(d.shot){const t=shById(d.shot);toast(`${t.no} ${t.title}：${shPhotos(t.id).length}枚目`)}
   $("lastPh").outerHTML=`<img id="lastPh" src="${th.u}" alt="">`;
   try{await setDoc(doc(db,"imgs",id),{data:full.u,siteId:s.id});await setDoc(ref,d);pending.delete(id)}
@@ -569,10 +583,10 @@ $("lastBtn").onclick=()=>{const l=sitePhotos().slice().sort((a,b)=>(b.createdAt|
 
 // ---------------- 描画
 function pcardHTML(p,n){const flags=[!hasPos(p)?`<span class="pill warn">位置なし</span>`:"",!hasDir(p)?`<span class="pill warn">方向なし</span>`:"",pending.has(p.id)?`<span class="pill mut">送信待ち</span>`:""].join("");
-  return `<div class="pcard" data-p="${p.id}"><img src="${p.thumb||""}" alt=""><div class="tx"><div class="t1"><span class="no">No.${n}</span>${p.shot&&shById(p.shot)?`<span class="pill">${esc(shById(p.shot).no)}</span>`:""}<span class="tt">${esc(p.title)||esc(p.cat)||"（件名なし）"}</span></div>
+  return `<div class="sw"><button class="swdel" data-del="${p.id}">削除</button><div class="pcard" data-p="${p.id}"><img src="${p.thumb||""}" alt=""><div class="tx"><div class="t1"><span class="no">No.${n}</span>${p.shot&&shById(p.shot)?`<span class="pill">${esc(shById(p.shot).no)}</span>`:""}<span class="tt">${esc(p.title)||esc(p.cat)||"（件名なし）"}</span></div>
   <div class="t2"><span>${fmtT(p.takenAt)}</span><span class="dir">${dirLabel(p.heading)}</span><span>${esc(p.byName||"")}</span>${flags}</div>
   ${(p.dd||[]).length?`<div class="t2"><span>DD ${(p.dd||[]).map(esc).join("・")}</span>${p.measure?`<span>${esc(p.measure)}</span>`:""}</div>`:(p.measure?`<div class="t2"><span>${esc(p.measure)}</span></div>`:"")}
-  ${p.memo?`<div class="t2" style="color:var(--fg)">${esc(p.memo.length>60?p.memo.slice(0,60)+"…":p.memo)}</div>`:""}</div></div>`}
+  ${p.memo?`<div class="t2" style="color:var(--fg)">${esc(p.memo.length>60?p.memo.slice(0,60)+"…":p.memo)}</div>`:""}</div></div></div>`}
 function renderAll(){
   const s=curSite(),list=sitePhotos();
   $("hsite").textContent=s?s.name+" ▾":"現場を選ぶ ▾";
@@ -597,7 +611,7 @@ document.addEventListener("click",e=>{const c=e.target.closest("[data-p]");if(c)
 // ---------------- 現場
 let editSite=null,sDelArm=false;
 function openSiteForm(s){editSite=s||null;sDelArm=false;$("sForm").hidden=false;$("sFormTtl").textContent=s?"現場を編集":"現場を追加";
-  $("sName").value=s?.name||"";$("sClient").value=s?.client||"";$("sDate").value=s?.date||toLocal().slice(0,10);$("sAddr").value=s?.address||"";$("sPurpose").value=s?.purpose||"";$("sTeam").value=s?.team||"";$("sMemo").value=s?.memo||"";renderSDel()}
+  $("sName").value=s?.name||"";$("sClient").value=s?.client||"";$("sDate").value=s?.date||toLocal().slice(0,10);$("sAddr").value=s?.address||"";$("sPurpose").value=s?.purpose||"";$("sTeam").value=s?.team||"";$("sMemo").value=s?.memo||"";renderSDel();renderSRen(false)}
 function renderSDel(){const w=$("sDelWrap");if(!editSite){w.innerHTML="";return}
   w.innerHTML=sDelArm?`<span class="confirm">写真もまとめて削除します。元に戻せません。<button class="btn small danger" id="sDelYes">削除する</button><button class="btn small" id="sDelNo">やめる</button></span>`:`<button class="btn danger" id="sDel">この現場を削除</button>`}
 $("sNew").onclick=()=>openSiteForm(null);$("sCancel").onclick=()=>{$("sForm").hidden=true};
@@ -611,9 +625,9 @@ $("sSave").onclick=async()=>{const d={name:$("sName").value.trim(),client:$("sCl
 $("slist").onclick=e=>{const ed=e.target.closest("[data-sedit]");if(ed){e.stopPropagation();openSiteForm(sites.find(s=>s.id===ed.dataset.sedit));return}
   const c=e.target.closest("[data-s]");if(c){setSite(c.dataset.s);show("shoot")}};
 function setSite(id){curSiteId=id;ls.set("gc.site",id);selId=null;subscribePhotos();subscribeDD();subscribeShots();renderAll()}
-function subscribePhotos(){if(unsubP){unsubP();unsubP=null}photos=[];if(!curSiteId){renderAll();return}let first=true;
+function subscribePhotos(){if(unsubP){unsubP();unsubP=null}photos=[];noCache=null;if(!curSiteId){renderAll();return}let first=true;
   unsubP=onSnapshot(query(collection(db,"photos"),where("siteId","==",curSiteId)),{includeMetadataChanges:true},sn=>{
-    photos=sn.docs.map(d=>({...d.data(),id:d.id}));pending.clear();sn.docs.forEach(d=>{if(d.metadata.hasPendingWrites)pending.set(d.id,1)});renderAll();
+    photos=sn.docs.map(d=>({...d.data(),id:d.id}));noCache=null;pending.clear();sn.docs.forEach(d=>{if(d.metadata.hasPendingWrites)pending.set(d.id,1)});renderAll();if(!sn.metadata.fromCache&&!pending.size)fixPhotoNos();
     if(first){first=false;setTimeout(()=>{if(!follow||!isNum(sens.lat))fitMap(mini);if(big)fitMap(big)},200)}},
     e=>toast("写真を読み込めません："+e.code))}
 $("logout").onclick=()=>signOut(auth);
@@ -659,6 +673,44 @@ $("pBody").onclick=async e=>{const t=e.target;
   else if(t.id==="pDel")$("pDelWrap").innerHTML=`<span class="confirm">この写真を削除します。元に戻せません。<button class="btn small danger" id="pDelYes">削除する</button><button class="btn small" id="pDelNo">やめる</button></span>`;
   else if(t.id==="pDelNo")$("pDelWrap").innerHTML=`<button class="btn danger small" id="pDel">この写真を削除</button>`;
   else if(t.id==="pDelYes"){const id=openPid;t.disabled=true;try{await deleteDoc(doc(db,"photos",id));await deleteDoc(doc(db,"imgs",id));closeSheet();toast("削除しました")}catch(err){toast("削除できません："+(err.code||err.message))}}};
+
+// ---------------- 写真No.の補正（番号の無い写真に書き込み、同じ番号が重なったら後から撮った方を末尾へ）
+let fixing=false;
+async function fixPhotoNos(){if(fixing||!me||!curSiteId)return;const sid=curSiteId,all=photos.slice().sort(byTime),ups=[];
+  const miss=all.filter(p=>!isNum(p.no));
+  if(miss.length)miss.forEach(p=>ups.push([p.id,numberOf(p)]));
+  else{const seen=new Set(),dup=[];all.slice().sort((a,b)=>a.no-b.no||(a.createdAt||0)-(b.createdAt||0)||String(a.id).localeCompare(String(b.id))).forEach(p=>{if(seen.has(p.no))dup.push(p);else seen.add(p.no)});
+    let mx=nextPhotoNo()-1;dup.forEach(p=>ups.push([p.id,++mx]))}
+  if(!ups.length)return;fixing=true;
+  try{for(const [id,no] of ups){if(curSiteId!==sid)break;await updateDoc(doc(db,"photos",id),{no})}}catch(e){}finally{fixing=false}}
+// 現場の編集：写真No.を撮影順に1から振り直す
+function renderSRen(arm){const w=$("sRenWrap");if(!w)return;if(!editSite||editSite.id!==curSiteId||!photos.length){w.innerHTML="";return}
+  w.innerHTML=arm?`<span class="confirm" style="color:var(--fg)">写真No.を撮影日時の順に1〜${photos.length}で振り直します。書き出した台帳の番号とは合わなくなります。<button class="btn small" id="sRenYes">振り直す</button><button class="btn small" id="sRenNo">やめる</button></span>`
+    :`<button class="btn small" id="sRen">写真No.を撮影順に1から振り直す</button>`}
+$("sRenWrap").onclick=async e=>{const t=e.target;if(t.id==="sRen")renderSRen(true);else if(t.id==="sRenNo")renderSRen(false);
+  else if(t.id==="sRenYes"){t.disabled=true;fixing=true;try{const all=photos.slice().sort(byTime);for(let i=0;i<all.length;i++)if(all[i].no!==i+1)await updateDoc(doc(db,"photos",all[i].id),{no:i+1});toast("写真No.を振り直しました")}
+    catch(err){toast("振り直せません："+(err.code||err.message))}finally{fixing=false;renderSRen(false)}}};
+// ---------------- 写真一覧：左にスワイプして削除（5秒間は元に戻せる）
+let swOpen=null,sw=null;
+function swClose(el){if(!el)return;el.querySelector(".pcard").style.transform="";if(swOpen===el)swOpen=null}
+$("plist").addEventListener("touchstart",e=>{const el=e.target.closest(".sw");if(!el)return;if(swOpen&&swOpen!==el)swClose(swOpen);
+  const t=e.touches[0];sw={el,x:t.clientX,y:t.clientY,base:swOpen===el?-92:0,dx:0,dir:""}},{passive:true});
+$("plist").addEventListener("touchmove",e=>{if(!sw)return;const t=e.touches[0],dx=t.clientX-sw.x,dy=t.clientY-sw.y;
+  if(!sw.dir){if(Math.abs(dx)<8&&Math.abs(dy)<8)return;sw.dir=Math.abs(dx)>Math.abs(dy)?"h":"v";if(sw.dir==="h")sw.el.classList.add("drag")}
+  if(sw.dir!=="h")return;e.preventDefault();sw.dx=dx;const x=Math.max(-140,Math.min(0,sw.base+dx));sw.el.querySelector(".pcard").style.transform=`translateX(${x}px)`},{passive:false});
+$("plist").addEventListener("touchend",()=>{if(!sw)return;const {el,dir,base,dx}=sw;sw=null;el.classList.remove("drag");if(dir!=="h")return;
+  const x=base+dx;if(x<-46){el.querySelector(".pcard").style.transform="translateX(-92px)";swOpen=el;el._swiped=Date.now()}else{swClose(el);el._swiped=Date.now()}});
+// 開いているカードを押したら閉じるだけ（詳細は開かない）
+$("plist").addEventListener("click",e=>{const el=e.target.closest(".sw");if(!el)return;if(e.target.closest("[data-del]"))return;
+  if(swOpen===el||Date.now()-(el._swiped||0)<350){e.stopPropagation();swClose(el)}},true);
+let undoT=null,undoData=null;
+$("plist").addEventListener("click",async e=>{const b=e.target.closest("[data-del]");if(!b)return;e.stopPropagation();const id=b.dataset.del,p=photos.find(x=>x.id===id);if(!p)return;
+  b.disabled=true;let img=null;try{const d=await getDoc(doc(db,"imgs",id));if(d.exists())img=d.data()}catch(err){}
+  const {id:_,...data}=p;const n=numberOf(p);swOpen=null;
+  try{await deleteDoc(doc(db,"photos",id));await deleteDoc(doc(db,"imgs",id))}catch(err){toast("削除できません："+(err.code||err.message));b.disabled=false;return}
+  undoData={id,data,img};$("undoTx").textContent=`No.${n} を削除しました`;$("undo").hidden=false;clearTimeout(undoT);undoT=setTimeout(()=>{$("undo").hidden=true;undoData=null},5000)});
+$("undoBtn").onclick=async()=>{const u=undoData;if(!u)return;undoData=null;clearTimeout(undoT);$("undo").hidden=true;
+  try{if(u.img)await setDoc(doc(db,"imgs",u.id),u.img);await setDoc(doc(db,"photos",u.id),u.data);toast("元に戻しました")}catch(err){toast("戻せません："+(err.code||err.message))}};
 
 // ---------------- DDチェックリスト
 let ddMap={},unsubD=null,ddTag=ls.get("gc.ddTag"),fDD="",ddOpen=null,ddPick=null;
@@ -792,7 +844,14 @@ function renderShots(){const box=$("shList");if(!box)return;
   const rows=all.filter(ok).map(t=>{const ps=shPhotos(t.id),d=ps.length>0;
     return `<div class="shrow ${d?"done":""} ${t.state==="na"?"na":""}" data-sh="${t.id}"><span class="shno">${esc(t.no)}</span><div class="ddtx"><b>${esc(t.title)}</b>${t.what?`<small>${esc(t.what.length>64?t.what.slice(0,64)+"…":t.what)}</small>`:""}</div>${ps[0]?`<img src="${ps[ps.length-1].thumb||""}" alt="">`:"<span></span>"}
     <div class="shmeta">${d?`<span class="st st-done">撮影済 ${ps.length}枚</span>`:t.state==="na"?`<span class="st st-todo">撮れない</span>`:`<span class="st st-todo">未撮影</span>`}${t.must?`<span class="lv">必須</span>`:""}${isNum(t.heading)?`<span class="pc">向き ${dirName(t.heading)}</span>`:""}${hasPos(t)?"":`<span class="pc">位置は現地で</span>`}${(t.dd||[]).length?`<span class="pc">DD ${(t.dd||[]).map(esc).join("・")}</span>`:""}</div></div>`}).join("");
+  renderShClr(false);
   box.innerHTML=all.length?(rows||`<div class="empty">該当するポイントがありません</div>`):`<div class="empty"><b>撮影リストがまだありません</b>「テンプレートから入れる」で標準のリストを入れるか、「＋ 撮影ポイント」で追加してください。</div>`}
+function renderShClr(arm){const w=$("shClrWrap");if(!w)return;if(!shots.length){w.innerHTML="";return}const s=curSite();
+  w.innerHTML=arm?`<span class="confirm">「${esc(s?.name||"")}」の撮影リスト ${shots.length}か所をすべて削除します（写真は残ります）。<button class="btn small danger" id="shClrYes">削除する</button><button class="btn small" id="shClrNo">やめる</button></span>`
+    :`<button class="btn danger small" id="shClr">この現場の撮影リストをすべて削除</button>`}
+$("shClrWrap").onclick=async e=>{const t=e.target;if(t.id==="shClr")renderShClr(true);else if(t.id==="shClrNo")renderShClr(false);
+  else if(t.id==="shClrYes"){t.disabled=true;const ids=new Set(shots.map(x=>x.id));try{for(const id of ids)await deleteDoc(doc(db,"shots",id));
+    for(const p of photos)if(p.shot&&ids.has(p.shot))await updateDoc(doc(db,"photos",p.id),{shot:""});setShotTag("");toast("撮影リストを削除しました")}catch(err){toast("削除できません："+(err.code||err.message))}}};
 $("ddSeg").onclick=e=>{const b=e.target.closest("[data-dv]");if(!b)return;ddPaneView=b.dataset.dv;ls.set("gc.ddView",ddPaneView);renderShots()};
 $("shF").onclick=e=>{const c=e.target.closest(".chip");if(!c)return;fSh=fSh===c.dataset.f?"":c.dataset.f;renderShots()};
 $("shList").onclick=e=>{const r=e.target.closest("[data-sh]");if(r)openShot(r.dataset.sh)};
@@ -861,7 +920,7 @@ const stamp=()=>{const d=new Date();return `${d.getFullYear()}${pad(d.getMonth()
 const safeName=t=>String(t||"現場").replace(/[\\/:*?"<>|]/g,"_").slice(0,60);
 function download(name,data){const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b);const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 async function fullURL(p){try{const d=await getDoc(doc(db,"imgs",p.id));if(d.exists())return d.data().data}catch(e){}return p.thumb||""}
-const rowOf=(p,i)=>({shotTxt:p.shot&&shById(p.shot)?shById(p.shot).no:"",ddTxt:(p.dd||[]).join("・"),measure:p.measure||"",no:i+1,at:fmtDT(p.takenAt),cat:p.cat||"",title:p.title||"",memo:p.memo||"",lat:hasPos(p)?p.lat.toFixed(6):"",lng:hasPos(p)?p.lng.toFixed(6):"",acc:p.acc?Math.round(p.acc):"",dir:hasDir(p)?dirName(p.heading):"",deg:hasDir(p)?Math.round(p.heading):"",by:p.byName||"",
+const rowOf=(p,i)=>({shotTxt:p.shot&&shById(p.shot)?shById(p.shot).no:"",ddTxt:(p.dd||[]).join("・"),measure:p.measure||"",no:numberOf(p),at:fmtDT(p.takenAt),cat:p.cat||"",title:p.title||"",memo:p.memo||"",lat:hasPos(p)?p.lat.toFixed(6):"",lng:hasPos(p)?p.lng.toFixed(6):"",acc:p.acc?Math.round(p.acc):"",dir:hasDir(p)?dirName(p.heading):"",deg:hasDir(p)?Math.round(p.heading):"",by:p.byName||"",
   pos:hasPos(p)?`${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}${p.acc?`（±${Math.round(p.acc)}m）`:""}`:"記録なし",dirTxt:hasDir(p)?`${dirName(p.heading)}（${Math.round(p.heading)}°）`:"記録なし"});
 // 位置図（方眼・方位・縮尺付き）
 // 位置図（地理院タイルの航空写真・地図を背景に、撮影位置・方向・番号を描く）
@@ -894,7 +953,7 @@ async function plotPNG(list,W=1800,H=1240,bg="photo"){
       x.fillStyle=onPhoto?"rgba(190,230,70,.38)":"rgba(159,196,58,.32)";x.fill();x.strokeStyle=onPhoto?"#e8ff9a":"rgba(110,150,25,.95)";x.lineWidth=1.6*u;x.stroke();lx=X+Math.sin(h)*(R+11*u);ly=Y-Math.cos(h)*(R+11*u)}
     x.beginPath();x.arc(X,Y,4*u,0,7);x.fillStyle=ink;x.fill();x.lineWidth=1.5*u;x.strokeStyle="#fff";x.stroke();
     x.beginPath();x.arc(lx,ly,11.5*u,0,7);x.fillStyle=ink;x.fill();x.lineWidth=2*u;x.strokeStyle="#fff";x.stroke();
-    x.fillStyle="#fff";x.font=`700 ${(i+1)>99?9*u:11.5*u}px ${F}`;x.textAlign="center";x.textBaseline="middle";x.fillText(String(i+1),lx,ly+.5*u)});
+    const nn=numberOf(p);x.fillStyle="#fff";x.font=`700 ${nn>99?9*u:11.5*u}px ${F}`;x.textAlign="center";x.textBaseline="middle";x.fillText(String(nn),lx,ly+.5*u)});
   // 方位記号・縮尺・出典（白地の枠に載せる）
   const plate=(px,py,pw,ph)=>{x.fillStyle="rgba(255,255,255,.88)";x.fillRect(px,py,pw,ph)};
   plate(W-58*u,10*u,48*u,52*u);x.save();x.translate(W-34*u,42*u);x.fillStyle=ink;x.strokeStyle=ink;x.lineWidth=1.2*u;x.beginPath();x.moveTo(0,-16*u);x.lineTo(7*u,10*u);x.lineTo(0,5*u);x.closePath();x.fill();x.beginPath();x.moveTo(0,-16*u);x.lineTo(-7*u,10*u);x.lineTo(0,5*u);x.closePath();x.stroke();x.font=`700 ${11*u}px ${F}`;x.textAlign="center";x.textBaseline="bottom";x.fillText("N",0,-17*u);x.restore();
@@ -916,7 +975,7 @@ async function buildDDXLSX(s,list,st){await loadScript("https://cdnjs.cloudflare
   ws.mergeCells(2,1,2,cols.length);ws.getCell(2,1).value=`所在地：${s.address||"—"}　調査日：${fmtYMD(s.date)||"—"}　出力日：${fmtYMD(toLocal().slice(0,10))}　作成：NEXEED株式会社`;ws.getCell(2,1).font=F;
   const hr=ws.getRow(3);cols.forEach((c,i)=>{const x=hr.getCell(i+1);x.value=c[0];x.font=FB;x.fill=lab;x.border=box;x.alignment={wrapText:true,vertical:"middle",horizontal:"center"}});hr.height=42;
   const EN={"高":"High","中":"Medium","低":"Low"};let r=4;
-  const nums=new Map(list.map((p,i)=>[p.id,i+1]));
+  const nums=new Map(list.map(p=>[p.id,numberOf(p)]));
   DD_ITEMS.forEach(it=>{const d=ddMap[it.id]||{};const rk=riskLevel(d.likelihood,d.severity);const ph=list.filter(p=>(p.dd||[]).includes(it.id)).map(p=>nums.get(p.id));
     const vals=[it.id,it.cat,it.sub,`${it.en}\n${it.ja}${it.th?`（${it.th}）`:""}`,d.finding||"",d.rating||"",ST[d.status||"todo"],[d.source,d.contact,d.date?fmtYMD(d.date):""].filter(Boolean).join("\n"),rk?`${EN[rk]}\n${rk}`:"",d.mitigation||"",d.residual?`${EN[d.residual]}\n${d.residual}`:"",ph.join(", "),""];
     const row=ws.getRow(r);vals.forEach((v,i)=>{const x=row.getCell(i+1);x.value=v;x.font=F;x.border=box;x.alignment={wrapText:true,vertical:"top",horizontal:[0,5,6,8,10,11].includes(i)?"center":"left"};
@@ -934,7 +993,7 @@ function addShotSheet(wb,list){const F={name:"游ゴシック",size:9},FB={...F,
   const cols=[["撮影No.",8],["ポイント名",26],["撮る内容・撮り方",44],["DD報告書での使い道",26],["DD項目",12],["向き",9],["必須",6],["状態",10],["写真No.",12],["メモ",20]];
   ws.columns=cols.map(c=>({width:c[1]}));ws.mergeCells(1,1,1,cols.length);ws.getCell(1,1).value="撮影リスト（DD報告書用）";ws.getCell(1,1).font={name:"游ゴシック",size:12,bold:true};ws.getRow(1).height=22;
   const hr=ws.getRow(2);cols.forEach((c,i)=>{const x=hr.getCell(i+1);x.value=c[0];x.font=FB;x.fill=lab;x.border=box;x.alignment={wrapText:true,vertical:"middle",horizontal:"center"}});hr.height=24;
-  const nums=new Map(list.map((p,i)=>[p.id,i+1]));
+  const nums=new Map(list.map(p=>[p.id,numberOf(p)]));
   shotsSorted().forEach((t,k)=>{const ps=list.filter(p=>p.shot===t.id).map(p=>nums.get(p.id));const st=ps.length?"撮影済":t.state==="na"?"撮れない":"未撮影";
     const row=ws.getRow(3+k);[t.no,t.title,t.what||"",t.use||"",(t.dd||[]).join("、"),isNum(t.heading)?`${dirName(t.heading)}\n${Math.round(t.heading)}°`:"自由",t.must?"必須":"",st,ps.join(", "),t.note||""].forEach((v,i)=>{const x=row.getCell(i+1);x.value=v;x.font=i===7&&st==="未撮影"&&t.must?{...FB,color:{argb:"FFC43C3C"}}:F;x.border=box;x.alignment={wrapText:true,vertical:"top",horizontal:[0,5,6,7].includes(i)?"center":"left"}})});
   return ws}
@@ -945,25 +1004,25 @@ async function buildShotXLSX(s,list,st){if(!shots.length)throw new Error("撮影
     st.textContent="位置図を作成しています…";w.addImage(wb.addImage({base64:await plotPNG(list,1800,1240,expBg()),extension:"png"}),{tl:{col:0,row:1},ext:{width:900,height:620}})}
   const w2=wb.addWorksheet("DD写真台帳",{pageSetup:{paperSize:9,orientation:"portrait",fitToPage:true,fitToWidth:1,fitToHeight:0}});w2.columns=[{width:58},{width:11},{width:34}];
   w2.headerFooter={oddHeader:`&L${s.name.replace(/&/g,"&&")}&RDD写真台帳（撮影リスト順）`,oddFooter:"&C&P / &N"};
-  const RH=32,ROWS=6,labels=["写真No.","撮影日時","撮影方向","撮影位置","測定値","所見"],boxW=58*7+5,boxH=ROWS*RH*96/72;let r0=1,cnt=0;const nums=new Map(list.map((p,i)=>[p.id,i]));
+  const RH=32,ROWS=6,labels=["写真No.","撮影日時","撮影方向","撮影位置","測定値","所見"],boxW=58*7+5,boxH=ROWS*RH*96/72;let r0=1,cnt=0;
   for(const t of shotsSorted()){const ps=list.filter(p=>p.shot===t.id);
     w2.mergeCells(r0,1,r0,3);const h=w2.getCell(r0,1);h.value=`${t.no}　${t.title}${t.use?`　／ ${t.use}`:""}${(t.dd||[]).length?`　［DD ${(t.dd||[]).join("・")}］`:""}`;h.font={...FB,size:11};h.fill=lab;h.border=box;h.alignment=wrap;w2.getRow(r0).height=30;r0++;
     if(!ps.length){w2.mergeCells(r0,1,r0,3);const c=w2.getCell(r0,1);c.value=t.state==="na"?`撮れない・不要${t.note?`（${t.note}）`:""}`:"未撮影";c.font={...F,color:{argb:"FFC43C3C"}};c.border=box;w2.getRow(r0).height=22;r0+=2;continue}
-    for(const p of ps){cnt++;st.textContent=`DD写真台帳を作成中… ${cnt}枚目`;const r=rowOf(p,nums.get(p.id));w2.mergeCells(r0,1,r0+ROWS-1,1);
+    for(const p of ps){cnt++;st.textContent=`DD写真台帳を作成中… ${cnt}枚目`;const r=rowOf(p);w2.mergeCells(r0,1,r0+ROWS-1,1);
       for(let k=0;k<ROWS;k++){const row=w2.getRow(r0+k);row.height=RH;const a=row.getCell(2),b=row.getCell(3);a.value=labels[k];a.font=FB;a.fill=lab;a.border=box;a.alignment={...wrap,horizontal:"center"};
         b.value=[r.no,r.at,r.dirTxt,r.pos,r.measure||"—",r.memo||"—"][k];b.font=k===0?{...FB,size:12}:F;b.border=box;b.alignment={wrapText:true,vertical:k===ROWS-1?"top":"middle"};row.getCell(1).border=box}
       const d=await fullURL(p);if(d){const {im,u}=await loadImage(await (await fetch(d)).blob());const sc=Math.min((boxW-14)/im.naturalWidth,(boxH-14)/im.naturalHeight);URL.revokeObjectURL(u);
         const iw=Math.round(im.naturalWidth*sc),ih=Math.round(im.naturalHeight*sc);w2.addImage(wb.addImage({base64:d,extension:"jpeg"}),{tl:{col:Math.min(.4,(boxW-iw)/2/boxW),row:r0-1+.12},ext:{width:iw,height:ih},editAs:"oneCell"})}
       r0+=ROWS;w2.getRow(r0).height=10;r0++}
     r0++}
-  const loose=list.filter(p=>!p.shot||!shById(p.shot));if(loose.length){w2.mergeCells(r0,1,r0,3);const h=w2.getCell(r0,1);h.value=`撮影ポイント外の写真：No.${loose.map(p=>nums.get(p.id)+1).join(", ")}（通常の写真台帳を参照）`;h.font=F;h.alignment=wrap;w2.getRow(r0).height=30}
+  const loose=list.filter(p=>!p.shot||!shById(p.shot));if(loose.length){w2.mergeCells(r0,1,r0,3);const h=w2.getCell(r0,1);h.value=`撮影ポイント外の写真：No.${loose.map(numberOf).join(", ")}（通常の写真台帳を参照）`;h.font=F;h.alignment=wrap;w2.getRow(r0).height=30}
   st.textContent="Excelを保存しています…";download(`DD写真台帳_${safeName(s.name)}_${stamp()}.xlsx`,new Blob([await wb.xlsx.writeBuffer()]))}
 function buildCSV(s,list){const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;const head=["No.","撮影日時","区分","件名","所見","緯度","経度","位置精度(m)","方位","方位角(°)","撮影者"];
   download(`現地調査_${safeName(s.name)}_${stamp()}.csv`,"﻿"+[head.map(q).join(","),...list.map((p,i)=>{const r=rowOf(p,i);return[r.no,r.at,r.cat,r.title,r.memo,r.lat,r.lng,r.acc,r.dir,r.deg,r.by].map(q).join(",")})].join("\r\n"))}
 async function buildKMZ(s,list,st){await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js");const zip=new JSZip(),files=zip.folder("files");
   const ac=document.createElement("canvas");ac.width=ac.height=64;const a=ac.getContext("2d");a.translate(32,32);a.fillStyle="#9fc43a";a.strokeStyle="#2a2f36";a.lineWidth=3;a.beginPath();a.moveTo(0,-28);a.lineTo(16,18);a.lineTo(0,8);a.lineTo(-16,18);a.closePath();a.fill();a.stroke();
   files.file("arrow.png",ac.toDataURL("image/png").split(",")[1],{base64:true});const xe=t=>String(t??"").replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c]));let pm="";
-  for(let i=0;i<list.length;i++){const p=list[i];if(!hasPos(p))continue;st.textContent=`KMZを作成中… ${i+1}/${list.length}`;const r=rowOf(p,i),fn=`p${String(i+1).padStart(3,"0")}.jpg`;const d=await fullURL(p);if(d)files.file(fn,d.split(",")[1],{base64:true});
+  for(let i=0;i<list.length;i++){const p=list[i];if(!hasPos(p))continue;st.textContent=`KMZを作成中… ${i+1}/${list.length}`;const r=rowOf(p,i),fn=`p${String(r.no).padStart(3,"0")}.jpg`;const d=await fullURL(p);if(d)files.file(fn,d.split(",")[1],{base64:true});
     pm+=`<Placemark><name>No.${r.no} ${xe(r.title||r.cat)}</name><description><![CDATA[<img src="files/${fn}" width="480"><br><b>${xe(r.at)}</b>　${xe(r.dirTxt)}<br>${xe(r.memo).replace(/\n/g,"<br>")}]]></description><Style><IconStyle><scale>1.2</scale>${hasDir(p)?`<heading>${Math.round(p.heading)}</heading>`:""}<Icon><href>files/arrow.png</href></Icon></IconStyle></Style><Point><coordinates>${p.lng.toFixed(7)},${p.lat.toFixed(7)},0</coordinates></Point></Placemark>\n`}
   zip.file("doc.kml",`<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>${xe(s.name)} 現地調査</name>\n${pm}</Document></kml>`);
   download(`現地調査_${safeName(s.name)}_${stamp()}.kmz`,await zip.generateAsync({type:"blob"}))}
