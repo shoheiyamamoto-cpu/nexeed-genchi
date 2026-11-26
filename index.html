@@ -163,6 +163,16 @@ textarea{resize:vertical;min-height:72px}select{height:44px}
 .exsec{font-size:11px;color:var(--muted);letter-spacing:.05em;margin-top:6px}
 .ddtag{position:absolute;left:10px;top:42px;max-width:calc(100% - 20px);background:rgba(0,0,0,.55);color:#fff;border:1px dashed rgba(255,255,255,.5);border-radius:8px;padding:4px 10px;font-size:12px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ddtag.on{background:var(--lime);color:#1c2410;border:1px solid var(--lime);font-weight:700}
+.shtag{top:74px}.shtag.on{background:#2f6fd6;color:#fff;border:1px solid #2f6fd6}
+.near{pointer-events:auto;cursor:pointer;background:#2f6fd6!important}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.seg button{flex:1;border:0;background:var(--surface);color:var(--muted);padding:9px 6px;font-size:13px;font-weight:700;cursor:pointer}
+.seg button.on{background:var(--ink);color:#f3f5f7}
+.shrow{display:grid;grid-template-columns:3.2em 1fr auto;gap:4px 10px;background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:9px 11px;margin-bottom:6px;cursor:pointer;align-items:start}
+.shrow.done{box-shadow:inset 4px 0 0 var(--ok)}.shrow.na{opacity:.55}
+.shno{font-family:var(--mono);font-size:13px;font-weight:700;padding-top:1px}
+.shrow img{width:56px;height:42px;object-fit:cover;border-radius:5px;background:var(--chip)}
+.shmeta{grid-column:2/4;display:flex;gap:6px;flex-wrap:wrap}
 .ddchips{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .ddchips .chip{display:inline-flex;gap:6px;align-items:center}
 
@@ -208,8 +218,9 @@ textarea{resize:vertical;min-height:72px}select{height:44px}
   <div class="cam" id="cam">
     <video id="video" playsinline muted autoplay></video>
     <div class="camoff" id="camOff"><div>カメラを起動しています…</div></div>
-    <div class="hud"><span class="tag" id="tPos">位置 —</span><span class="tag" id="tDir">方位 —</span><span class="tag" id="tCnt">0枚</span></div>
+    <div class="hud"><span class="tag" id="tPos">位置 —</span><span class="tag" id="tDir">方位 —</span><span class="tag" id="tCnt">0枚</span><span class="tag near" id="tNear" hidden></span></div>
     <button class="ddtag" id="ddTagBtn">DD項目：なし</button>
+    <button class="ddtag shtag" id="shotTagBtn">撮影ポイント：なし</button>
     <div class="compass"><canvas id="cmp" width="720" height="68"></canvas></div>
     <div class="shutterrow">
       <button class="side" id="lastBtn" aria-label="最後に撮った写真"><span class="ph" id="lastPh"></span><span>直前の写真</span></button>
@@ -239,10 +250,19 @@ textarea{resize:vertical;min-height:72px}select{height:44px}
 
 <!-- DD -->
 <div class="view gut pad" id="v-dd" hidden><div class="wrap">
+  <div class="seg" id="ddSeg"><button data-dv="dd" class="on">DDチェックリスト</button><button data-dv="sh">撮影リスト</button></div>
+  <div id="shPane" hidden>
+    <div class="ddsum" id="shSum"></div>
+    <div class="tools"><button class="btn primary" id="shNew" style="flex:1">＋ 撮影ポイント</button><button class="btn" id="shTpl">テンプレートから入れる</button></div>
+    <div class="chips" id="shF" style="margin:8px 0 6px"><span class="chip" data-f="todo">未撮影</span><span class="chip" data-f="must">必須の未撮影</span><span class="chip" data-f="done">撮影済</span></div>
+    <div id="shList"></div>
+  </div>
+  <div id="ddPane">
   <div class="ddsum" id="ddSum"></div>
   <div class="tools"><input id="ddQ" placeholder="項目名・所見・照会先で検索" autocomplete="off"></div>
   <div class="chips" id="ddF" style="margin-bottom:6px"><span class="chip" data-f="field">現地で確認</span><span class="chip" data-f="todo">未着手</span><span class="chip" data-f="open">調査中・TBC</span><span class="chip" data-f="risk">要注意（×・リスク高）</span><span class="chip" data-f="must">不可偏離</span></div>
   <div id="ddList"></div>
+  </div>
 </div></div>
 
 <!-- 現場 -->
@@ -282,6 +302,14 @@ textarea{resize:vertical;min-height:72px}select{height:44px}
   <div class="bar gut"><button class="hbtn" id="ddClose">閉じる</button><b id="ddTtl">DD項目</b><button class="hbtn" id="ddSave">保存</button></div>
   <div class="body gut"><div class="wrap" id="ddBody"></div></div>
 </div>
+<div class="sheet" id="shSheet" hidden>
+  <div class="bar gut"><button class="hbtn" id="shClose">閉じる</button><b id="shTtl">撮影ポイント</b><button class="hbtn" id="shSave">保存</button></div>
+  <div class="body gut"><div class="wrap" id="shBody"></div></div>
+</div>
+<div class="dlg" id="shotDlg" hidden><div class="box"><b>これから撮るポイント</b><div class="status" style="font-family:var(--font)">選んだポイントの写真として記録され、ポイントのDD項目も自動で付きます。</div><div id="shotPick" style="display:flex;flex-direction:column;gap:6px"></div>
+  <div class="acts"><button class="btn primary grow" id="shotGo">決定</button><button class="btn" id="shotNo">閉じる</button></div></div></div>
+<div class="dlg" id="tplDlg" hidden><div class="box"><b>撮影リストのテンプレート</b><div class="status" style="font-family:var(--font)">この現場の撮影リストに追加します。同じ撮影No.がすでにあるものは追加しません。</div><div id="tplList" style="display:flex;flex-direction:column;gap:6px"></div>
+  <div class="acts"><button class="btn primary grow" id="tplGo">追加する</button><button class="btn" id="tplNo">閉じる</button></div></div></div>
 <div class="dlg" id="pickDlg" hidden><div class="box"><b id="pickTtl">写真を選ぶ</b><div id="pickList" style="display:flex;flex-direction:column;gap:6px"></div>
   <div class="acts"><button class="btn primary grow" id="pickGo">決定</button><button class="btn" id="pickNo">閉じる</button></div></div></div>
 <div class="dlg" id="tagDlg" hidden><div class="box"><b>これから撮る写真のDD項目</b><div class="status" style="font-family:var(--font)">選んだ項目の証拠写真として記録されます。現地で確認できる項目だけを出しています。</div><div id="tagList" style="display:flex;flex-direction:column;gap:6px"></div>
@@ -303,6 +331,7 @@ textarea{resize:vertical;min-height:72px}select{height:44px}
   <label class="opt" style="grid-template-columns:auto 1fr;align-items:center">位置図の背景<select id="exBg" style="height:38px"><option value="photo">航空写真（地理院）</option><option value="std">地図（地理院）</option><option value="none">なし（方眼）</option></select></label>
   <label class="opt"><input type="radio" name="exf" value="kmz">Google Earth用（KMZ）</label>
   <label class="opt"><input type="radio" name="exf" value="dd">DD所見リスト（Excel）<small>「Site Due Diligence Finding List」形式の列で、所見・リスク・対策・証拠写真No.を出力</small></label>
+  <label class="opt"><input type="radio" name="exf" value="shots">撮影リスト順のDD写真台帳（Excel）<small>撮影ポイントごとに写真を並べた台帳と、撮影リスト（撮影済・未撮影）のシート。DD報告書の現況写真に使う</small></label>
   <label class="opt"><input type="radio" name="exf" value="csv">一覧表（CSV）</label>
   <div class="status" id="expStatus"></div>
   <div class="acts" style="margin-top:2px"><button class="btn primary grow" id="expGo">書き出す</button><button class="btn" id="expNo">閉じる</button></div>
@@ -313,6 +342,7 @@ textarea{resize:vertical;min-height:72px}select{height:44px}
 <script type="module">
 import { firebaseConfig, allowedDomains } from "./config.js?v=3";
 import { DD_CHAPTERS, DD_ITEMS, SEVERITY, LIKELIHOOD, riskLevel } from "./dd-items.js?v=2";
+import { SHOT_TEMPLATES } from "./shot-plans.js?v=1";
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, setDoc, updateDoc, deleteDoc, getDoc, onSnapshot, query, where, arrayUnion, arrayRemove } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
@@ -388,14 +418,25 @@ function onSensor(){
   const tp=$("tPos"),td=$("tDir");
   if(isNum(sens.lat)){tp.textContent=`位置 ±${Math.round(sens.acc)}m`;tp.className="tag "+(sens.acc<=15?"ok":"ng")}else{tp.textContent=sens.geoErr||"位置 取得中…";tp.className="tag ng"}
   if(isNum(sens.heading)){td.textContent=`${dirName(sens.heading)} ${Math.round(sens.heading)}°`;td.className="tag ok"}else{td.textContent=sens.oriErr||"方位 —";td.className="tag ng"}
-  drawCompassStrip();updateMeMarkers();
+  drawCompassStrip();updateMeMarkers();updateShotGuide();
 }
 function drawCompassStrip(){const c=$("cmp");const x=c.getContext("2d"),W=c.width,H=c.height;x.clearRect(0,0,W,H);if(!isNum(sens.heading))return;
   const pxPerDeg=W/120;x.fillStyle="#fff";x.strokeStyle="#fff";x.textAlign="center";x.font=`600 22px "Noto Sans JP",sans-serif`;
   for(let d=Math.floor(sens.heading-70);d<=sens.heading+70;d++){if(d%5)continue;const X=W/2+(d-sens.heading)*pxPerDeg,n=norm360(d);x.lineWidth=n%45===0?3:1.5;x.beginPath();x.moveTo(X,H);x.lineTo(X,H-(n%45===0?22:n%15===0?14:8));x.stroke();
-    if(n%45===0){x.fillText(["北","北東","東","南東","南","南西","西","北西"][n/45],X,24)}}}
+    if(n%45===0){x.fillText(["北","北東","東","南東","南","南西","西","北西"][n/45],X,24)}}
+  const t=shById(shotTag);if(t&&isNum(t.heading)){let d=((t.heading-sens.heading+540)%360)-180;const X=W/2+Math.max(-60,Math.min(60,d))*pxPerDeg;
+    x.fillStyle="#5aa0ff";x.beginPath();x.moveTo(X,H-26);x.lineTo(X-11,H-46);x.lineTo(X+11,H-46);x.closePath();x.fill();
+    if(Math.abs(d)>60){x.font=`700 20px "Noto Sans JP",sans-serif`;x.fillText(d>0?"→":"←",X+(d>0?-22:22),H-30)}}}
 
 // ---------------- 状態
+let shots=[],shotTag=ls.get("gc.shotTag"),unsubS=null;
+const shById=id=>shots.find(x=>x.id===id);
+let fSh="",shOpen=null,ddPaneView=ls.get("gc.ddView")||"dd";
+const shotsSorted=()=>shots.slice().sort((a,b)=>String(a.no).localeCompare(String(b.no),"ja",{numeric:true}));
+const shPhotos=id=>sitePhotos().filter(p=>p.shot===id);
+const shDone=t=>shPhotos(t.id).length>0;
+const distM=(a,b,c,d)=>{const R=6371000,x=(d-b)*RAD*Math.cos((a+c)/2*RAD),y=(c-a)*RAD;return Math.sqrt(x*x+y*y)*R};
+const bearing=(a,b,c,d)=>norm360(Math.atan2((d-b)*Math.cos(a*RAD),c-a)/RAD);
 let sites=[],photos=[],curSiteId=ls.get("gc.site"),view="shoot",fCat="",unsubP=null;
 const curSite=()=>sites.find(s=>s.id===curSiteId)||null;
 const sitePhotos=()=>photos.slice().sort((a,b)=>(a.takenAt||0)-(b.takenAt||0)||(a.createdAt||0)-(b.createdAt||0));
@@ -408,7 +449,7 @@ const GSI_PHOTO=()=>L.tileLayer("https://cyberjapandata.gsi.go.jp/xyz/seamlessph
 function makeMap(el,{photo=false}={}){
   const m=L.map(el,{zoomControl:false,attributionControl:true,maxZoom:21}).setView([35.68,139.76],16);
   m._std=GSI_STD();m._ph=GSI_PHOTO();(photo?m._ph:m._std).addTo(m);m._isPhoto=photo;
-  m._pl=L.layerGroup().addTo(m);m._meL=L.layerGroup().addTo(m);return m;
+  m._sl=L.layerGroup().addTo(m);m._pl=L.layerGroup().addTo(m);m._meL=L.layerGroup().addTo(m);return m;
 }
 let mini=null,big=null,follow=true;
 function markerSVG(n,p,sel){
@@ -438,16 +479,16 @@ function updateMeMarkers(){
   });
   if(mini&&follow&&isNum(sens.lat)&&view==="shoot"&&!mini._busy){const pt=mini.latLngToContainerPoint([sens.lat,sens.lng]),sz=mini.getSize();if(Math.abs(pt.x-sz.x/2)>4||Math.abs(pt.y-sz.y/2)>4)mini.setView([sens.lat,sens.lng],mini.getZoom(),{animate:false})}
 }
-function fitMap(m){if(!m)return;const pts=sitePhotos().filter(hasPos).map(p=>[p.lat,p.lng]);if(isNum(sens.lat)&&!pts.length)pts.push([sens.lat,sens.lng]);
+function fitMap(m){if(!m)return;const pts=[...sitePhotos().filter(hasPos),...shots.filter(hasPos)].map(p=>[p.lat,p.lng]);if(isNum(sens.lat)&&!pts.length)pts.push([sens.lat,sens.lng]);
   if(!pts.length)return;if(pts.length===1)m.setView(pts[0],19);else m.fitBounds(pts,{padding:[50,50],maxZoom:20})}
-function drawAllMarkers(){drawPhotoMarkers(mini);drawPhotoMarkers(big)}
+function drawAllMarkers(){drawPhotoMarkers(mini);drawPhotoMarkers(big);drawShotMarkers(mini);drawShotMarkers(big)}
 
 // ---------------- 画面切り替え
 const VIEWS=["shoot","map","photos","dd","sites"];
 function show(v){view=VIEWS.includes(v)?v:"shoot";VIEWS.forEach(x=>$("v-"+x).hidden=x!==view);
   document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.v===view));
   if(view==="shoot"){startCamera();setTimeout(()=>mini&&mini.invalidateSize(),50)}else stopCamera();
-  if(view==="map"){if(!big){big=makeMap($("bigMap"),{photo:true});$("layerBtn").textContent="地図";drawPhotoMarkers(big);updateMeMarkers();setTimeout(()=>{big.invalidateSize();fitMap(big)},60)}else setTimeout(()=>big.invalidateSize(),60)}
+  if(view==="map"){if(!big){big=makeMap($("bigMap"),{photo:true});$("layerBtn").textContent="地図";drawPhotoMarkers(big);drawShotMarkers(big);updateMeMarkers();setTimeout(()=>{big.invalidateSize();fitMap(big)},60)}else setTimeout(()=>big.invalidateSize(),60)}
 }
 document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>show(b.dataset.v));
 $("hsite").onclick=()=>show("sites");
@@ -516,8 +557,9 @@ async function savePhoto({canvas,takenAt,ss,src,fov}){
   const d={siteId:s.id,by:me.uid,byName:me.displayName||me.email,takenAt,createdAt:Date.now(),src,
     lat:ss.posOk?ss.lat:null,lng:ss.posOk?ss.lng:null,acc:ss.posOk&&isNum(ss.acc)?Math.round(ss.acc*10)/10:null,alt:ss.posOk&&isNum(ss.alt)?Math.round(ss.alt*10)/10:null,
     heading:ss.dirOk?Math.round(ss.heading*10)/10:null,posSrc:ss.posOk?(src==="exif"?"exif":"gps"):"",headSrc:ss.dirOk?(src==="exif"?"exif":"compass"):"",
-    fov:Math.round(fov||60),w:full.w,h:full.h,cat:"",title:"",memo:"",measure:"",dd:ddTag?[ddTag]:[],thumb:th.u};
+    fov:Math.round(fov||60),w:full.w,h:full.h,cat:"",title:"",memo:"",measure:"",dd:[...new Set([ddTag,...(shById(shotTag)?.dd||[])].filter(Boolean))],shot:shById(shotTag)?shotTag:"",title:shById(shotTag)?.title||"",thumb:th.u};
   photos.push({...d,id});pending.set(id,1);renderAll();
+  if(d.shot){const t=shById(d.shot);toast(`${t.no} ${t.title}：${shPhotos(t.id).length}枚目`)}
   $("lastPh").outerHTML=`<img id="lastPh" src="${th.u}" alt="">`;
   try{await setDoc(doc(db,"imgs",id),{data:full.u,siteId:s.id});await setDoc(ref,d);pending.delete(id)}
   catch(e){pending.delete(id);toast("保存できません："+(e.code||e.message))}
@@ -527,14 +569,14 @@ $("lastBtn").onclick=()=>{const l=sitePhotos().slice().sort((a,b)=>(b.createdAt|
 
 // ---------------- 描画
 function pcardHTML(p,n){const flags=[!hasPos(p)?`<span class="pill warn">位置なし</span>`:"",!hasDir(p)?`<span class="pill warn">方向なし</span>`:"",pending.has(p.id)?`<span class="pill mut">送信待ち</span>`:""].join("");
-  return `<div class="pcard" data-p="${p.id}"><img src="${p.thumb||""}" alt=""><div class="tx"><div class="t1"><span class="no">No.${n}</span><span class="tt">${esc(p.title)||esc(p.cat)||"（件名なし）"}</span></div>
+  return `<div class="pcard" data-p="${p.id}"><img src="${p.thumb||""}" alt=""><div class="tx"><div class="t1"><span class="no">No.${n}</span>${p.shot&&shById(p.shot)?`<span class="pill">${esc(shById(p.shot).no)}</span>`:""}<span class="tt">${esc(p.title)||esc(p.cat)||"（件名なし）"}</span></div>
   <div class="t2"><span>${fmtT(p.takenAt)}</span><span class="dir">${dirLabel(p.heading)}</span><span>${esc(p.byName||"")}</span>${flags}</div>
   ${(p.dd||[]).length?`<div class="t2"><span>DD ${(p.dd||[]).map(esc).join("・")}</span>${p.measure?`<span>${esc(p.measure)}</span>`:""}</div>`:(p.measure?`<div class="t2"><span>${esc(p.measure)}</span></div>`:"")}
   ${p.memo?`<div class="t2" style="color:var(--fg)">${esc(p.memo.length>60?p.memo.slice(0,60)+"…":p.memo)}</div>`:""}</div></div>`}
 function renderAll(){
   const s=curSite(),list=sitePhotos();
   $("hsite").textContent=s?s.name+" ▾":"現場を選ぶ ▾";
-  $("tCnt").textContent=`${list.length}枚`;renderDD();
+  $("tCnt").textContent=`${list.length}枚`;renderDD();renderShots();
   const pend=pending.size;$("upq").hidden=!pend;$("upq").textContent=`送信待ち ${pend}枚（電波が戻ると自動で送信）`;
   drawAllMarkers();
   const q=$("q").value.trim().toLowerCase();
@@ -568,7 +610,7 @@ $("sSave").onclick=async()=>{const d={name:$("sName").value.trim(),client:$("sCl
     $("sForm").hidden=true;toast("保存しました")}catch(e){toast("保存できません："+(e.code||e.message))}};
 $("slist").onclick=e=>{const ed=e.target.closest("[data-sedit]");if(ed){e.stopPropagation();openSiteForm(sites.find(s=>s.id===ed.dataset.sedit));return}
   const c=e.target.closest("[data-s]");if(c){setSite(c.dataset.s);show("shoot")}};
-function setSite(id){curSiteId=id;ls.set("gc.site",id);selId=null;subscribePhotos();subscribeDD();renderAll()}
+function setSite(id){curSiteId=id;ls.set("gc.site",id);selId=null;subscribePhotos();subscribeDD();subscribeShots();renderAll()}
 function subscribePhotos(){if(unsubP){unsubP();unsubP=null}photos=[];if(!curSiteId){renderAll();return}let first=true;
   unsubP=onSnapshot(query(collection(db,"photos"),where("siteId","==",curSiteId)),{includeMetadataChanges:true},sn=>{
     photos=sn.docs.map(d=>({...d.data(),id:d.id}));pending.clear();sn.docs.forEach(d=>{if(d.metadata.hasPendingWrites)pending.set(d.id,1)});renderAll();
@@ -589,6 +631,7 @@ async function openSheet(id){const p=photos.find(x=>x.id===id);if(!p)return;open
   <dt>撮影方向</dt><dd>${dirLabel(p.heading)}　<span style="font-family:var(--font);color:var(--muted)">${hL}</span></dd><dt>撮影者</dt><dd style="font-family:var(--font)">${esc(p.byName||"—")}</dd></dl>
   <div class="form"><label class="wide">件名<input id="fTitle" value="${esc(p.title)}" placeholder="例：北側前面道路（搬入経路）" autocomplete="off"></label>
   <label>区分<select id="fCat"><option value="">（未分類）</option>${CATS.map(c=>`<option ${p.cat===c?"selected":""}>${c}</option>`).join("")}</select></label>
+  <label class="wide">撮影ポイント<select id="fShot"><option value="">（なし）</option>${shotsSorted().map(t=>`<option value="${t.id}" ${p.shot===t.id?"selected":""}>${esc(t.no)}　${esc(t.title)}</option>`).join("")}</select></label>
   <label>方向（真北から時計回り°）<input id="fHead" type="number" min="0" max="359" value="${hasDir(p)?Math.round(p.heading):""}" placeholder="未設定"></label>
   <label class="wide">所見<textarea id="fMemo" rows="4">${esc(p.memo)}</textarea></label>
   <label class="wide">測定値・メモ<input id="fMeasure" value="${esc(p.measure||"")}" placeholder="例：前面道路幅員 6.2m／騒音 52dB／電柱 関電No.123" autocomplete="off"></label>
@@ -602,7 +645,8 @@ async function openSheet(id){const p=photos.find(x=>x.id===id);if(!p)return;open
   try{const d=await getDoc(doc(db,"imgs",id));if(openPid===id&&d.exists())$("pImg").src=d.data().data}catch(e){}
 }
 async function savePhotoForm(){const p=photos.find(x=>x.id===openPid);if(!p)return;
-  const u={title:$("fTitle").value.trim(),cat:$("fCat").value,memo:$("fMemo").value.trim(),measure:$("fMeasure").value.trim()};
+  const u={title:$("fTitle").value.trim(),cat:$("fCat").value,memo:$("fMemo").value.trim(),measure:$("fMeasure").value.trim(),shot:$("fShot").value};
+  if(u.shot&&u.shot!==p.shot){const t=shById(u.shot);const add=(t?.dd||[]).filter(x=>!(p.dd||[]).includes(x));if(add.length)u.dd=[...(p.dd||[]),...add]}
   const hv=$("fHead").value;if(hv===""){if(hasDir(p)){u.heading=null;u.headSrc=""}}else{const h=norm360(+hv);if(!hasDir(p)||Math.round(p.heading)!==Math.round(h)){u.heading=h;u.headSrc="manual"}}
   const t=$("fLL").value.trim();if(!t){if(hasPos(p)){u.lat=null;u.lng=null;u.posSrc=""}}else{const m=t.match(/(-?\d+(?:\.\d+)?)\s*[,，、\s]\s*(-?\d+(?:\.\d+)?)/);if(!m){toast("緯度・経度は「35.6581, 139.7017」の形で入力してください");return}
     const lat=+m[1],lng=+m[2];if(!hasPos(p)||Math.abs(lat-p.lat)>1e-6||Math.abs(lng-p.lng)>1e-6){u.lat=lat;u.lng=lng;u.posSrc="manual";u.acc=null}}
@@ -711,6 +755,103 @@ $("tagNo").onclick=()=>{$("tagDlg").hidden=true};
 $("tagGo").onclick=()=>{const v=(document.querySelector("#tagList input:checked")||{}).value||"";setDDTag(v);$("tagDlg").hidden=true};
 renderDDTag();
 
+// ---------------- 撮影リスト（DD報告書のための撮影ポイント）
+function subscribeShots(){if(unsubS){unsubS();unsubS=null}shots=[];if(!curSiteId){renderShots();return}
+  unsubS=onSnapshot(query(collection(db,"shots"),where("siteId","==",curSiteId)),sn=>{shots=sn.docs.map(d=>({...d.data(),id:d.id}));
+    if(shotTag&&!sn.metadata.fromCache&&!shById(shotTag))setShotTag("");renderShotTag();renderShots();drawAllMarkers();if(!$("shSheet").hidden&&shOpen)fillShPhotos()},e=>toast("撮影リストを読み込めません："+e.code))}
+function setShotTag(id){shotTag=id||"";ls.set("gc.shotTag",shotTag);renderShotTag();drawCompassStrip();drawAllMarkers()}
+function renderShotTag(){const b=$("shotTagBtn");if(!b)return;const t=shById(shotTag);
+  if(!t){b.textContent=shots.length?`撮影ポイント：なし（${shots.filter(shDone).length}/${shots.length} 済）`:"撮影ポイント：なし";b.classList.remove("on");return}
+  let g="";if(hasPos(t)&&isNum(sens.lat)){const dm=distM(sens.lat,sens.lng,t.lat,t.lng);g=dm<12?"　ここで撮影":`　あと${Math.round(dm)}m ${dirName(bearing(sens.lat,sens.lng,t.lat,t.lng))}`}
+  if(isNum(t.heading))g+=`　向き ${dirName(t.heading)}`;
+  b.textContent=`${t.no} ${t.title}（${shPhotos(t.id).length}枚）${g}`;b.classList.add("on")}
+function updateShotGuide(){renderShotTag();const el=$("tNear");if(!el)return;
+  if(!isNum(sens.lat)||!shots.length){el.hidden=true;return}
+  let best=null,bd=1e9;shots.forEach(t=>{if(!hasPos(t)||t.id===shotTag||shDone(t)||t.state==="na")return;const d=distM(sens.lat,sens.lng,t.lat,t.lng);if(d<bd){bd=d;best=t}});
+  if(best&&bd<=25){el.hidden=false;el.textContent=`近く：${best.no} ${best.title.slice(0,12)} ${Math.round(bd)}m ▸`;el.dataset.id=best.id}else el.hidden=true}
+$("tNear").onclick=()=>{const id=$("tNear").dataset.id;if(id){setShotTag(id);toast("撮影ポイントを切り替えました")}};
+function shotSVG(t,done,cur){const S=110,c=55;let a="";
+  if(isNum(t.heading)){const h=t.heading*RAD,R=34,x2=c+Math.sin(h)*R,y2=c-Math.cos(h)*R,hx=c+Math.sin(h)*(R+9),hy=c-Math.cos(h)*(R+9),l=h-0.45,r=h+0.45;
+    a=`<line x1="${c}" y1="${c}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${cur?"#2f6fd6":"#fff"}" stroke-width="3"/>`+
+      `<polygon points="${hx.toFixed(1)},${hy.toFixed(1)} ${(c+Math.sin(l)*R).toFixed(1)},${(c-Math.cos(l)*R).toFixed(1)} ${(c+Math.sin(r)*R).toFixed(1)},${(c-Math.cos(r)*R).toFixed(1)}" fill="${cur?"#2f6fd6":"#fff"}" stroke="#1f242b" stroke-width="1"/>`}
+  const fill=cur?"#2f6fd6":done?"#6e961a":t.state==="na"?"#9aa0a6":"#fff",ink=cur||done||t.state==="na"?"#fff":"#1f242b";
+  return `<svg width="${S}" height="${S}" viewBox="0 0 ${S} ${S}">${a}<rect x="${c-19}" y="${c-11}" width="38" height="22" rx="4" fill="${fill}" stroke="#1f242b" stroke-width="${t.must?2.2:1.2}"/><text x="${c}" y="${c+4.5}" text-anchor="middle" font-family="Noto Sans JP,sans-serif" font-weight="700" font-size="12" fill="${ink}">${esc(t.no)}</text></svg>`}
+function drawShotMarkers(m){if(!m||!m._sl)return;m._sl.clearLayers();const grp={};
+  shotsSorted().forEach(t=>{if(hasPos(t))(grp[t.lat.toFixed(5)+","+t.lng.toFixed(5)]??=[]).push(t.id)});
+  shots.forEach(t=>{if(!hasPos(t))return;const g=grp[t.lat.toFixed(5)+","+t.lng.toFixed(5)],k=g.indexOf(t.id),nn=g.length,rr=nn>1?20+nn*4:0,an=2*Math.PI*k/Math.max(nn,1)-Math.PI/2;
+    const ox=Math.round(Math.cos(an)*rr),oy=Math.round(Math.sin(an)*rr);
+    const mk=L.marker([t.lat,t.lng],{icon:L.divIcon({className:"sm",html:shotSVG(t,shDone(t),t.id===shotTag),iconSize:[110,110],iconAnchor:[55-ox,55-oy]}),keyboard:false,zIndexOffset:-100});
+    mk.on("click",()=>{if(m===mini){setShotTag(t.id);toast(`${t.no} ${t.title} を撮ります`)}else openShot(t.id)});m._sl.addLayer(mk)})}
+function renderShots(){const box=$("shList");if(!box)return;
+  $("ddSeg").querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.dv===ddPaneView));$("shPane").hidden=ddPaneView!=="sh";$("ddPane").hidden=ddPaneView==="sh";
+  if(!curSite()){box.innerHTML=`<div class="empty"><b>現場を選んでください</b></div>`;$("shSum").innerHTML="";return}
+  const all=shotsSorted(),done=all.filter(shDone).length,must=all.filter(t=>t.must),mdone=must.filter(shDone).length,na=all.filter(t=>t.state==="na").length;
+  $("shSum").innerHTML=`<div class="ddc"><b>撮影済</b><div class="bar"><i style="width:${all.length?Math.round(done/all.length*100):0}%"></i></div><span>${done}/${all.length}${na?`　撮れない ${na}`:""}</span></div><div class="ddc"><b>必須</b><div class="bar"><i style="width:${must.length?Math.round(mdone/must.length*100):0}%"></i></div><span>${mdone}/${must.length}${must.length-mdone?`　<em>残り ${must.length-mdone}</em>`:""}</span></div>`;
+  document.querySelectorAll("#shF .chip").forEach(c=>c.classList.toggle("on",c.dataset.f===fSh));
+  const ok=t=>fSh==="todo"?!shDone(t)&&t.state!=="na":fSh==="must"?t.must&&!shDone(t)&&t.state!=="na":fSh==="done"?shDone(t):true;
+  const rows=all.filter(ok).map(t=>{const ps=shPhotos(t.id),d=ps.length>0;
+    return `<div class="shrow ${d?"done":""} ${t.state==="na"?"na":""}" data-sh="${t.id}"><span class="shno">${esc(t.no)}</span><div class="ddtx"><b>${esc(t.title)}</b>${t.what?`<small>${esc(t.what.length>64?t.what.slice(0,64)+"…":t.what)}</small>`:""}</div>${ps[0]?`<img src="${ps[ps.length-1].thumb||""}" alt="">`:"<span></span>"}
+    <div class="shmeta">${d?`<span class="st st-done">撮影済 ${ps.length}枚</span>`:t.state==="na"?`<span class="st st-todo">撮れない</span>`:`<span class="st st-todo">未撮影</span>`}${t.must?`<span class="lv">必須</span>`:""}${isNum(t.heading)?`<span class="pc">向き ${dirName(t.heading)}</span>`:""}${hasPos(t)?"":`<span class="pc">位置は現地で</span>`}${(t.dd||[]).length?`<span class="pc">DD ${(t.dd||[]).map(esc).join("・")}</span>`:""}</div></div>`}).join("");
+  box.innerHTML=all.length?(rows||`<div class="empty">該当するポイントがありません</div>`):`<div class="empty"><b>撮影リストがまだありません</b>「テンプレートから入れる」で標準のリストを入れるか、「＋ 撮影ポイント」で追加してください。</div>`}
+$("ddSeg").onclick=e=>{const b=e.target.closest("[data-dv]");if(!b)return;ddPaneView=b.dataset.dv;ls.set("gc.ddView",ddPaneView);renderShots()};
+$("shF").onclick=e=>{const c=e.target.closest(".chip");if(!c)return;fSh=fSh===c.dataset.f?"":c.dataset.f;renderShots()};
+$("shList").onclick=e=>{const r=e.target.closest("[data-sh]");if(r)openShot(r.dataset.sh)};
+function nextNo(){const n=shots.map(t=>+(String(t.no).match(/\d+/)||[0])[0]).reduce((a,b)=>Math.max(a,b),0);return "S"+pad(n+1)}
+$("shNew").onclick=()=>{if(!curSite()){toast("先に現場を選んでください");return}openShot(null)};
+function openShot(id){const t=id?shById(id):null;shOpen=id||"__new";
+  $("shTtl").textContent=t?`${t.no}　${t.title}`:"撮影ポイントを追加";
+  const v=t||{no:nextNo(),title:"",what:"",use:"",dd:[],lat:isNum(sens.lat)?sens.lat:null,lng:isNum(sens.lng)?sens.lng:null,heading:null,must:false,state:"",note:""};
+  $("shBody").innerHTML=`<div class="form">
+    <label>撮影No.<input id="hNo" value="${esc(v.no)}" autocomplete="off"></label>
+    <label>必須<select id="hMust"><option value="1" ${v.must?"selected":""}>必須</option><option value="" ${v.must?"":"selected"}>任意</option></select></label>
+    <label class="wide">ポイント名<input id="hTitle" value="${esc(v.title)}" placeholder="例：前面道路（北東方向）" autocomplete="off"></label>
+    <label class="wide">撮る内容・撮り方<textarea id="hWhat" rows="3" placeholder="例：道路中央寄りから。幅員がわかるように。">${esc(v.what||"")}</textarea></label>
+    <label class="wide">DD報告書での使い道<input id="hUse" value="${esc(v.use||"")}" placeholder="例：2 敷地概要／接道" autocomplete="off"></label>
+    <label class="wide">DD項目（カンマ区切り）<input id="hDD" value="${esc((v.dd||[]).join(", "))}" placeholder="例：J.2, 4.12" autocomplete="off"></label>
+    <label class="wide">立つ位置（緯度, 経度）<input id="hLL" value="${hasPos(v)?v.lat.toFixed(6)+", "+v.lng.toFixed(6):""}" placeholder="空欄＝現地で決める" autocomplete="off"></label>
+    <label>向ける方向（°）<input id="hHead" type="number" min="0" max="359" value="${isNum(v.heading)?Math.round(v.heading):""}" placeholder="自由"></label>
+    <label>状態<select id="hState"><option value="" ${v.state!=="na"?"selected":""}>撮影する</option><option value="na" ${v.state==="na"?"selected":""}>撮れない・不要</option></select></label>
+    <label class="wide">メモ（撮れなかった理由など）<input id="hNote" value="${esc(v.note||"")}" autocomplete="off"></label></div>
+  <div class="acts"><button class="btn" id="hHere">現在地を入れる</button><button class="btn" id="hDir">今の向きを入れる</button></div>
+  ${t?`<div class="ddph"><b>このポイントの写真</b><div class="thumbs" id="shThumbs"></div><div class="acts"><button class="btn primary" id="hShoot">このポイントを撮る</button></div></div>`:""}
+  <div class="acts"><button class="btn primary grow" id="hSave2">保存</button></div>
+  ${t?`<div class="acts" id="hDelWrap"><button class="btn danger small" id="hDel">このポイントを削除</button></div>`:""}`;
+  fillShPhotos();$("shSheet").hidden=false;$("shSheet").querySelector(".body").scrollTop=0}
+function fillShPhotos(){const el=$("shThumbs");if(!el||shOpen==="__new")return;const ps=shPhotos(shOpen);
+  el.innerHTML=ps.length?ps.map(p=>`<div class="tb" data-p="${p.id}"><img src="${p.thumb||""}" alt=""><span>No.${numberOf(p)}</span></div>`).join(""):`<div class="count">まだ写真がありません</div>`}
+async function saveShot(){const no=$("hNo").value.trim(),title=$("hTitle").value.trim();if(!no||!title){toast("撮影No.とポイント名を入れてください");return}
+  if(shots.some(t=>t.no===no&&t.id!==shOpen)){toast(`${no} はすでにあります`);return}
+  let lat=null,lng=null;const ll=$("hLL").value.trim();if(ll){const m=ll.match(/(-?\d+(?:\.\d+)?)\s*[,，、\s]\s*(-?\d+(?:\.\d+)?)/);if(!m){toast("位置は「34.0485, 131.1905」の形で入力してください");return}lat=+m[1];lng=+m[2]}
+  const hv=$("hHead").value;const dd=$("hDD").value.split(/[,，、\s]+/).map(x=>x.trim()).filter(x=>x&&ddById(x));
+  const d={siteId:curSiteId,no,title,what:$("hWhat").value.trim(),use:$("hUse").value.trim(),dd,lat,lng,heading:hv===""?null:norm360(+hv),must:!!$("hMust").value,state:$("hState").value,note:$("hNote").value.trim(),updatedAt:Date.now(),updatedByName:me.displayName||me.email};
+  try{if(shOpen==="__new"){const r=doc(collection(db,"shots"));await setDoc(r,{...d,createdAt:Date.now()});shOpen=r.id;$("shSheet").hidden=true}else await updateDoc(doc(db,"shots",shOpen),d);toast("保存しました")}catch(e){toast("保存できません："+(e.code||e.message))}}
+$("shSave").onclick=saveShot;$("shClose").onclick=()=>{$("shSheet").hidden=true;shOpen=null};
+$("shBody").addEventListener("click",async e=>{const t=e.target;
+  if(t.id==="hSave2")saveShot();
+  else if(t.id==="hHere"){if(!isNum(sens.lat)){toast("現在地を取得できていません");return}$("hLL").value=`${sens.lat.toFixed(6)}, ${sens.lng.toFixed(6)}`}
+  else if(t.id==="hDir"){if(!isNum(sens.heading)){toast("方位を取得できていません");return}$("hHead").value=Math.round(sens.heading)}
+  else if(t.id==="hShoot"){setShotTag(shOpen);$("shSheet").hidden=true;show("shoot");toast("これから撮る写真は「"+shById(shotTag).no+"」に入ります")}
+  else if(t.id==="hDel")$("hDelWrap").innerHTML=`<span class="confirm">撮影ポイントを削除します（写真は残ります）。<button class="btn small danger" id="hDelYes">削除する</button><button class="btn small" id="hDelNo">やめる</button></span>`;
+  else if(t.id==="hDelNo")$("hDelWrap").innerHTML=`<button class="btn danger small" id="hDel">このポイントを削除</button>`;
+  else if(t.id==="hDelYes"){try{await deleteDoc(doc(db,"shots",shOpen));if(shotTag===shOpen)setShotTag("");$("shSheet").hidden=true;shOpen=null;toast("削除しました")}catch(err){toast("削除できません")}}});
+// 撮影画面：ポイントを選ぶ
+$("shotTagBtn").onclick=()=>{if(!shots.length){toast("撮影リストがありません（DDタブ →「撮影リスト」で作成）");return}const cur=shotTag;
+  $("shotPick").innerHTML=`<label class="opt"><input type="radio" name="sp" value="" ${!cur?"checked":""}>指定しない</label>`+shotsSorted().filter(t=>t.state!=="na").map(t=>{const n=shPhotos(t.id).length;let g="";if(hasPos(t)&&isNum(sens.lat))g=`　${Math.round(distM(sens.lat,sens.lng,t.lat,t.lng))}m`;
+    return `<label class="opt"><input type="radio" name="sp" value="${t.id}" ${cur===t.id?"checked":""}>${esc(t.no)}　${esc(t.title)}<small>${n?`撮影済 ${n}枚`:"未撮影"}${t.must?"・必須":""}${g}</small></label>`}).join("");
+  $("shotDlg").hidden=false};
+$("shotNo").onclick=()=>{$("shotDlg").hidden=true};
+$("shotGo").onclick=()=>{setShotTag((document.querySelector("#shotPick input:checked")||{}).value||"");$("shotDlg").hidden=true};
+// テンプレート
+$("shTpl").onclick=()=>{if(!curSite()){toast("先に現場を選んでください");return}
+  $("tplList").innerHTML=SHOT_TEMPLATES.map((t,i)=>`<label class="opt"><input type="radio" name="tp" value="${t.key}" ${i===0?"checked":""}>${esc(t.name)}（${t.shots.length}か所）<small>${esc(t.note)}</small></label>`).join("");$("tplDlg").hidden=false};
+$("tplNo").onclick=()=>{$("tplDlg").hidden=true};
+$("tplGo").onclick=async()=>{const k=(document.querySelector("#tplList input:checked")||{}).value;const tp=SHOT_TEMPLATES.find(t=>t.key===k);if(!tp)return;
+  const have=new Set(shots.map(t=>t.no));let n=0;$("tplGo").disabled=true;
+  try{for(const t of tp.shots){if(have.has(t.no))continue;await setDoc(doc(collection(db,"shots")),{...t,siteId:curSiteId,state:"",note:"",createdAt:Date.now(),updatedAt:Date.now(),updatedByName:me.displayName||me.email});n++}
+    $("tplDlg").hidden=true;toast(`${n}か所を追加しました${tp.shots.length-n?`（${tp.shots.length-n}か所は同じ番号があるため追加せず）`:""}`);setTimeout(()=>{fitMap(mini);if(big)fitMap(big)},300)}
+  catch(e){toast("追加できません："+(e.code||e.message))}finally{$("tplGo").disabled=false}};
+renderShotTag();
+
 // ---------------- 書き出し
 $("expOpen").onclick=()=>{const s=curSite();if(!s){toast("先に現場を選んでください");return}const l=sitePhotos();$("expSite").textContent=`${s.name}　写真 ${l.length}枚（位置あり ${l.filter(hasPos).length}枚）`;$("expStatus").textContent="";$("expDlg").hidden=false};
 $("expNo").onclick=()=>{$("expDlg").hidden=true};
@@ -720,7 +861,7 @@ const stamp=()=>{const d=new Date();return `${d.getFullYear()}${pad(d.getMonth()
 const safeName=t=>String(t||"現場").replace(/[\\/:*?"<>|]/g,"_").slice(0,60);
 function download(name,data){const b=data instanceof Blob?data:new Blob([data]);const u=URL.createObjectURL(b);const a=document.createElement("a");a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}
 async function fullURL(p){try{const d=await getDoc(doc(db,"imgs",p.id));if(d.exists())return d.data().data}catch(e){}return p.thumb||""}
-const rowOf=(p,i)=>({ddTxt:(p.dd||[]).join("・"),measure:p.measure||"",no:i+1,at:fmtDT(p.takenAt),cat:p.cat||"",title:p.title||"",memo:p.memo||"",lat:hasPos(p)?p.lat.toFixed(6):"",lng:hasPos(p)?p.lng.toFixed(6):"",acc:p.acc?Math.round(p.acc):"",dir:hasDir(p)?dirName(p.heading):"",deg:hasDir(p)?Math.round(p.heading):"",by:p.byName||"",
+const rowOf=(p,i)=>({shotTxt:p.shot&&shById(p.shot)?shById(p.shot).no:"",ddTxt:(p.dd||[]).join("・"),measure:p.measure||"",no:i+1,at:fmtDT(p.takenAt),cat:p.cat||"",title:p.title||"",memo:p.memo||"",lat:hasPos(p)?p.lat.toFixed(6):"",lng:hasPos(p)?p.lng.toFixed(6):"",acc:p.acc?Math.round(p.acc):"",dir:hasDir(p)?dirName(p.heading):"",deg:hasDir(p)?Math.round(p.heading):"",by:p.byName||"",
   pos:hasPos(p)?`${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}${p.acc?`（±${Math.round(p.acc)}m）`:""}`:"記録なし",dirTxt:hasDir(p)?`${dirName(p.heading)}（${Math.round(p.heading)}°）`:"記録なし"});
 // 位置図（方眼・方位・縮尺付き）
 // 位置図（地理院タイルの航空写真・地図を背景に、撮影位置・方向・番号を描く）
@@ -762,9 +903,9 @@ async function plotPNG(list,W=1800,H=1240,bg="photo"){
   x.fillStyle=ink;x.font=`500 ${11*u}px ${F}`;x.textAlign="left";x.textBaseline="bottom";x.fillText(bl>=1000?bl/1000+" km":bl+" m",bx+bw+7*u,by+1*u);
   if(tileOk){x.font=`400 ${9*u}px ${F}`;const tw=x.measureText(T.credit).width;plate(W-tw-16*u,H-20*u,tw+12*u,16*u);x.fillStyle="#333";x.textAlign="right";x.textBaseline="bottom";x.fillText(T.credit,W-10*u,H-6*u)}
   return c.toDataURL("image/png")}
-$("expGo").onclick=async()=>{const fmt=document.querySelector("input[name=exf]:checked").value,s=curSite(),list=sitePhotos(),st=$("expStatus");if(!list.length&&fmt!=="dd"){st.textContent="写真がありません";return}
+$("expGo").onclick=async()=>{const fmt=document.querySelector("input[name=exf]:checked").value,s=curSite(),list=sitePhotos(),st=$("expStatus");if(!list.length&&fmt!=="dd"&&fmt!=="shots"){st.textContent="写真がありません";return}
   $("expGo").disabled=true;st.classList.remove("err");
-  try{if(fmt==="dd")await buildDDXLSX(s,list,st);else if(fmt==="csv")buildCSV(s,list);else if(fmt==="kmz")await buildKMZ(s,list,st);else if(fmt==="html")await buildHTML(s,list,st);else await buildXLSX(s,list,st);st.textContent="書き出しました"}
+  try{if(fmt==="shots")await buildShotXLSX(s,list,st);else if(fmt==="dd")await buildDDXLSX(s,list,st);else if(fmt==="csv")buildCSV(s,list);else if(fmt==="kmz")await buildKMZ(s,list,st);else if(fmt==="html")await buildHTML(s,list,st);else await buildXLSX(s,list,st);st.textContent="書き出しました"}
   catch(e){st.classList.add("err");st.textContent="書き出せません："+(e.message||e.code)}finally{$("expGo").disabled=false}};
 async function buildDDXLSX(s,list,st){await loadScript("https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js");
   const wb=new ExcelJS.Workbook();wb.creator="NEXEED株式会社";const F={name:"游ゴシック",size:9},FB={...F,bold:true},thin={style:"thin",color:{argb:"FF333333"}},box={top:thin,left:thin,bottom:thin,right:thin},lab={type:"pattern",pattern:"solid",fgColor:{argb:"FFF1F2F0"}};
@@ -786,7 +927,37 @@ async function buildDDXLSX(s,list,st){await loadScript("https://cdnjs.cloudflare
   const SN={A:"Catastrophic (A)",B:"Major (B)",C:"Moderate (C)",D:"Minor (D)",E:"Negligible (E)"},COL={"高":"FFF8D7D4","中":"FFFCEBD0","低":"FFE3F1DC"};
   ["A","B","C","D","E"].forEach((sv,j)=>{const row=m.getRow(4+j);const a=row.getCell(1);a.value=SN[sv];a.font=FB;a.border=box;
     [5,4,3,2,1].forEach((l,k)=>{const lv=riskLevel(l,sv);const x=row.getCell(k+2);x.value=`${EN[lv]}（${lv}）`;x.font=F;x.border=box;x.alignment={horizontal:"center"};x.fill={type:"pattern",pattern:"solid",fgColor:{argb:COL[lv]}}})});
+  if(shots.length)addShotSheet(wb,list);
   st.textContent="Excelを保存しています…";download(`DD_Finding_List_${safeName(s.name)}_${stamp()}.xlsx`,new Blob([await wb.xlsx.writeBuffer()]))}
+function addShotSheet(wb,list){const F={name:"游ゴシック",size:9},FB={...F,bold:true},thin={style:"thin",color:{argb:"FF333333"}},box={top:thin,left:thin,bottom:thin,right:thin},lab={type:"pattern",pattern:"solid",fgColor:{argb:"FFF1F2F0"}};
+  const ws=wb.addWorksheet("撮影リスト",{pageSetup:{paperSize:9,orientation:"landscape",fitToPage:true,fitToWidth:1,fitToHeight:0},views:[{state:"frozen",ySplit:2}]});
+  const cols=[["撮影No.",8],["ポイント名",26],["撮る内容・撮り方",44],["DD報告書での使い道",26],["DD項目",12],["向き",9],["必須",6],["状態",10],["写真No.",12],["メモ",20]];
+  ws.columns=cols.map(c=>({width:c[1]}));ws.mergeCells(1,1,1,cols.length);ws.getCell(1,1).value="撮影リスト（DD報告書用）";ws.getCell(1,1).font={name:"游ゴシック",size:12,bold:true};ws.getRow(1).height=22;
+  const hr=ws.getRow(2);cols.forEach((c,i)=>{const x=hr.getCell(i+1);x.value=c[0];x.font=FB;x.fill=lab;x.border=box;x.alignment={wrapText:true,vertical:"middle",horizontal:"center"}});hr.height=24;
+  const nums=new Map(list.map((p,i)=>[p.id,i+1]));
+  shotsSorted().forEach((t,k)=>{const ps=list.filter(p=>p.shot===t.id).map(p=>nums.get(p.id));const st=ps.length?"撮影済":t.state==="na"?"撮れない":"未撮影";
+    const row=ws.getRow(3+k);[t.no,t.title,t.what||"",t.use||"",(t.dd||[]).join("、"),isNum(t.heading)?`${dirName(t.heading)}\n${Math.round(t.heading)}°`:"自由",t.must?"必須":"",st,ps.join(", "),t.note||""].forEach((v,i)=>{const x=row.getCell(i+1);x.value=v;x.font=i===7&&st==="未撮影"&&t.must?{...FB,color:{argb:"FFC43C3C"}}:F;x.border=box;x.alignment={wrapText:true,vertical:"top",horizontal:[0,5,6,7].includes(i)?"center":"left"}})});
+  return ws}
+async function buildShotXLSX(s,list,st){if(!shots.length)throw new Error("撮影リストがありません");await loadScript("https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js");
+  const wb=new ExcelJS.Workbook();wb.creator="NEXEED株式会社";const F={name:"游ゴシック",size:10},FB={...F,bold:true},thin={style:"thin",color:{argb:"FF333333"}},box={top:thin,left:thin,bottom:thin,right:thin},lab={type:"pattern",pattern:"solid",fgColor:{argb:"FFF1F2F0"}},wrap={wrapText:true,vertical:"middle"};
+  addShotSheet(wb,list);
+  if(list.some(hasPos)){const w=wb.addWorksheet("調査位置図",{pageSetup:{paperSize:9,orientation:"landscape",fitToPage:true}});w.getCell("A1").value=`${s.name}　調査位置図（丸数字＝写真No.）`;w.getCell("A1").font={...FB,size:12};
+    st.textContent="位置図を作成しています…";w.addImage(wb.addImage({base64:await plotPNG(list,1800,1240,expBg()),extension:"png"}),{tl:{col:0,row:1},ext:{width:900,height:620}})}
+  const w2=wb.addWorksheet("DD写真台帳",{pageSetup:{paperSize:9,orientation:"portrait",fitToPage:true,fitToWidth:1,fitToHeight:0}});w2.columns=[{width:58},{width:11},{width:34}];
+  w2.headerFooter={oddHeader:`&L${s.name.replace(/&/g,"&&")}&RDD写真台帳（撮影リスト順）`,oddFooter:"&C&P / &N"};
+  const RH=32,ROWS=6,labels=["写真No.","撮影日時","撮影方向","撮影位置","測定値","所見"],boxW=58*7+5,boxH=ROWS*RH*96/72;let r0=1,cnt=0;const nums=new Map(list.map((p,i)=>[p.id,i]));
+  for(const t of shotsSorted()){const ps=list.filter(p=>p.shot===t.id);
+    w2.mergeCells(r0,1,r0,3);const h=w2.getCell(r0,1);h.value=`${t.no}　${t.title}${t.use?`　／ ${t.use}`:""}${(t.dd||[]).length?`　［DD ${(t.dd||[]).join("・")}］`:""}`;h.font={...FB,size:11};h.fill=lab;h.border=box;h.alignment=wrap;w2.getRow(r0).height=30;r0++;
+    if(!ps.length){w2.mergeCells(r0,1,r0,3);const c=w2.getCell(r0,1);c.value=t.state==="na"?`撮れない・不要${t.note?`（${t.note}）`:""}`:"未撮影";c.font={...F,color:{argb:"FFC43C3C"}};c.border=box;w2.getRow(r0).height=22;r0+=2;continue}
+    for(const p of ps){cnt++;st.textContent=`DD写真台帳を作成中… ${cnt}枚目`;const r=rowOf(p,nums.get(p.id));w2.mergeCells(r0,1,r0+ROWS-1,1);
+      for(let k=0;k<ROWS;k++){const row=w2.getRow(r0+k);row.height=RH;const a=row.getCell(2),b=row.getCell(3);a.value=labels[k];a.font=FB;a.fill=lab;a.border=box;a.alignment={...wrap,horizontal:"center"};
+        b.value=[r.no,r.at,r.dirTxt,r.pos,r.measure||"—",r.memo||"—"][k];b.font=k===0?{...FB,size:12}:F;b.border=box;b.alignment={wrapText:true,vertical:k===ROWS-1?"top":"middle"};row.getCell(1).border=box}
+      const d=await fullURL(p);if(d){const {im,u}=await loadImage(await (await fetch(d)).blob());const sc=Math.min((boxW-14)/im.naturalWidth,(boxH-14)/im.naturalHeight);URL.revokeObjectURL(u);
+        const iw=Math.round(im.naturalWidth*sc),ih=Math.round(im.naturalHeight*sc);w2.addImage(wb.addImage({base64:d,extension:"jpeg"}),{tl:{col:Math.min(.4,(boxW-iw)/2/boxW),row:r0-1+.12},ext:{width:iw,height:ih},editAs:"oneCell"})}
+      r0+=ROWS;w2.getRow(r0).height=10;r0++}
+    r0++}
+  const loose=list.filter(p=>!p.shot||!shById(p.shot));if(loose.length){w2.mergeCells(r0,1,r0,3);const h=w2.getCell(r0,1);h.value=`撮影ポイント外の写真：No.${loose.map(p=>nums.get(p.id)+1).join(", ")}（通常の写真台帳を参照）`;h.font=F;h.alignment=wrap;w2.getRow(r0).height=30}
+  st.textContent="Excelを保存しています…";download(`DD写真台帳_${safeName(s.name)}_${stamp()}.xlsx`,new Blob([await wb.xlsx.writeBuffer()]))}
 function buildCSV(s,list){const q=v=>`"${String(v??"").replace(/"/g,'""')}"`;const head=["No.","撮影日時","区分","件名","所見","緯度","経度","位置精度(m)","方位","方位角(°)","撮影者"];
   download(`現地調査_${safeName(s.name)}_${stamp()}.csv`,"﻿"+[head.map(q).join(","),...list.map((p,i)=>{const r=rowOf(p,i);return[r.no,r.at,r.cat,r.title,r.memo,r.lat,r.lng,r.acc,r.dir,r.deg,r.by].map(q).join(",")})].join("\r\n"))}
 async function buildKMZ(s,list,st){await loadScript("https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js");const zip=new JSZip(),files=zip.folder("files");
@@ -821,7 +992,7 @@ async function buildXLSX(s,list,st){await loadScript("https://cdnjs.cloudflare.c
   const RH=32,ROWS=7,labels=["写真No.","撮影日時","区分","件名","撮影方向","撮影位置","所見"],boxW=58*7+5,boxH=ROWS*RH*96/72;let r0=1;
   for(let i=0;i<list.length;i++){st.textContent=`写真台帳を作成中… ${i+1}/${list.length}`;const p=list[i],r=rowOf(p,i);w2.mergeCells(r0,1,r0+ROWS-1,1);
     for(let k=0;k<ROWS;k++){const row=w2.getRow(r0+k);row.height=RH;const a=row.getCell(2),b=row.getCell(3);a.value=labels[k];a.font=FB;a.fill=lab;a.border=box;a.alignment={...wrap,horizontal:"center"};
-      b.value=[r.no,r.at,[r.cat,r.ddTxt?"DD "+r.ddTxt:""].filter(Boolean).join("／")||"—",[r.title,r.measure].filter(Boolean).join("／")||"—",r.dirTxt,r.pos,r.memo||"—"][k];b.font=k===0?{...FB,size:12}:F;b.border=box;b.alignment={wrapText:true,vertical:k===ROWS-1?"top":"middle"};row.getCell(1).border=box}
+      b.value=[r.no,r.at,[r.shotTxt?"撮影ポイント "+r.shotTxt:"",r.cat,r.ddTxt?"DD "+r.ddTxt:""].filter(Boolean).join("／")||"—",[r.title,r.measure].filter(Boolean).join("／")||"—",r.dirTxt,r.pos,r.memo||"—"][k];b.font=k===0?{...FB,size:12}:F;b.border=box;b.alignment={wrapText:true,vertical:k===ROWS-1?"top":"middle"};row.getCell(1).border=box}
     const d=await fullURL(p);if(d){const {im,u}=await loadImage(await (await fetch(d)).blob());const sc=Math.min((boxW-14)/im.naturalWidth,(boxH-14)/im.naturalHeight);URL.revokeObjectURL(u);
       const iw=Math.round(im.naturalWidth*sc),ih=Math.round(im.naturalHeight*sc);w2.addImage(wb.addImage({base64:d,extension:"jpeg"}),{tl:{col:Math.min(.4,(boxW-iw)/2/boxW),row:r0-1+.12},ext:{width:iw,height:ih},editAs:"oneCell"})}
     r0+=ROWS;if((i+1)%3===0&&i<list.length-1)w2.getRow(r0-1).addPageBreak();else{w2.getRow(r0).height=10;r0+=1}}
@@ -850,7 +1021,7 @@ onAuthStateChanged(auth,u=>{
   onSnapshot(collection(db,"sites"),sn=>{sites=sn.docs.map(d=>({...d.data(),id:d.id}));
     if(curSiteId&&!sn.metadata.fromCache&&!sites.find(s=>s.id===curSiteId))setSite("");
     if(!curSiteId&&sites.length){const lt=sites.slice().sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))[0];setSite(lt.id)}renderAll()},e=>{gateLogin("データを読み込めません（"+e.code+"）。管理者に連絡してください。")});
-  subscribePhotos();subscribeDD();renderAll();
+  subscribePhotos();subscribeDD();subscribeShots();renderAll();
   if(!sens.watching)gateStart();else $("gate").hidden=true;
 });
 </script>
